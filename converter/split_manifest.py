@@ -320,6 +320,25 @@ def page_range(text: str):
     return min(pages), max(pages)
 
 
+def shares_cut_page(a_text: str, b_text: str, page: int) -> bool:
+    """True when file A ends and file B begins on `page` because the split cut that page at a
+    chapter heading: B's first line is the marker of `page`, A's last marker is `page`, and A
+    has a non-blank line after it (the tail of its last sentence, carried over from the page)."""
+    b_lines = b_text.split("\n")
+    mb = PAGE_MARKER_RE.match(b_lines[0]) if b_lines else None
+    if not mb or int(mb.group(1)) != page:
+        return False
+    a_lines = a_text.split("\n")
+    last = None
+    for i, line in enumerate(a_lines):
+        m = PAGE_MARKER_RE.match(line)
+        if m:
+            last = (i, int(m.group(1)))
+    if last is None or last[1] != page:
+        return False
+    return any(l.strip() for l in a_lines[last[0] + 1:])
+
+
 def has_text(text: str) -> bool:
     """≥1 non-whitespace character on a line that is not a page marker."""
     return any(l.strip() for l in text.split("\n") if not PAGE_MARKER_RE.match(l))
@@ -415,7 +434,8 @@ def insert_deep_headings(out_dir: Path, written: list[str], bookmarks, split_lev
     Returns (inserted, total)."""
     out_dir = Path(out_dir)
     files: dict[str, list[str]] = {}
-    page_loc: dict[int, tuple[str, int]] = {}
+    # a page can open two files when the split cut it at a chapter heading: try each in order
+    page_loc: dict[int, list[tuple[str, int]]] = {}
     for name in written:
         if name.startswith("ch00_"):
             continue
@@ -424,36 +444,38 @@ def insert_deep_headings(out_dir: Path, written: list[str], bookmarks, split_lev
         for i, line in enumerate(lines):
             m = PAGE_MARKER_RE.match(line)
             if m:
-                page_loc.setdefault(int(m.group(1)), (name, i))
+                page_loc.setdefault(int(m.group(1)), []).append((name, i))
     inserts: dict[str, dict[int, list[str]]] = {}
-    last_hit: dict[int, int] = {}
+    last_hit: dict[tuple[str, int], int] = {}
     total = inserted = 0
     for level, title, page in bookmarks:
         if level <= split_level:
             continue
         total += 1
-        loc = page_loc.get(page)
+        locs = page_loc.get(page)
         target = _heading_key(title)
-        if not loc or not target:
+        if not locs or not target:
             continue
-        name, mi = loc
-        lines = files[name]
-        j = max(mi + 1, last_hit.get(page, -1) + 1)
         hit = None
-        while j < len(lines) and not PAGE_MARKER_RE.match(lines[j]):
-            cur = _heading_key(lines[j])
-            if cur and cur == target:
-                hit = j
-                break
-            if cur and target.startswith(cur) and j + 1 < len(lines) \
-                    and not PAGE_MARKER_RE.match(lines[j + 1]):
-                if _heading_key(lines[j] + " " + lines[j + 1]) == target:
+        for name, mi in locs:
+            lines = files[name]
+            j = max(mi + 1, last_hit.get((name, mi), -1) + 1)
+            while j < len(lines) and not PAGE_MARKER_RE.match(lines[j]):
+                cur = _heading_key(lines[j])
+                if cur and cur == target:
                     hit = j
                     break
-            j += 1
+                if cur and target.startswith(cur) and j + 1 < len(lines) \
+                        and not PAGE_MARKER_RE.match(lines[j + 1]):
+                    if _heading_key(lines[j] + " " + lines[j + 1]) == target:
+                        hit = j
+                        break
+                j += 1
+            if hit is not None:
+                last_hit[(name, mi)] = hit
+                break
         if hit is None:
             continue
-        last_hit[page] = hit
         hashes = "##" if level == split_level + 1 else "###"
         inserts.setdefault(name, {}).setdefault(hit, []).append(f"{hashes} {' '.join(title.split())}")
         inserted += 1
@@ -633,6 +655,8 @@ def validate_book(book_dir: Path, manifest: dict | None = None, figures_root=Non
             continue
         rows.sort(key=lambda r: r[0])
         for a, b in zip(rows, rows[1:]):
+            if b[1] == a[2] and shares_cut_page(texts[a[3]], texts[b[3]], b[1]):
+                continue  # one chapter ends and the next begins on this page (a mid-page cut)
             if b[1] <= a[2]:
                 err("page_overlap", f"pages {b[1]}-{b[2]} overlap {a[3]} ({a[1]}-{a[2]})", b[3])
             elif b[1] > a[2] + 1:

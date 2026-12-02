@@ -8,6 +8,31 @@ failure mode found by measuring real books, with a deliberate fix and a kill-swi
 The format is based on [Keep a Changelog](https://keepachangelog.com/); this project uses
 loose semantic versioning.
 
+## [Unreleased] — A chapter file starts at its heading line, not at the top of its page
+
+### Changed
+- **`--resplit` / `split_by_bookmarks` cuts a chapter at its heading line.** A bookmark used to
+  resolve to the `<!-- page N -->` line of its page, so when the previous chapter ended
+  mid-page, that page's first lines (the previous chapter's last sentence) were written into the
+  *next* file. A search index that chunks file by file could not rejoin them: one sentence became
+  two fragments, each citing one page. Now the new file starts at the heading line (its title
+  is found by exact normalised equality on the bookmark's page; a `Chapter 5` / `PART II` label
+  right above it goes with it), and the text above stays in the previous file. The new file
+  begins with a copy of the page marker, so the one page the two files share is not a
+  `page_overlap` (the validator allows exactly that case; a real overlap still fails). File
+  names, `chNN` numbers and the set of files written are unchanged — same-page bookmarks still
+  collapse, and a cut never creates a file. A title not found on its page, a title under 4
+  characters, out-of-order bookmarks, or a page whose only leading text is a page number keep
+  the page-top split. `T2N_SPLIT_AT_HEADING=0` restores the old output byte for byte.
+  **Existing corpora change on the next `--resplit`:** on the author's 285-book corpus 142 books
+  (7,119 of 18,827 chapter files) get text moved between adjacent files, a median of 21 lines
+  per cut; the chapter files of the other 143 books are byte-identical to the old splitter's
+  (for 135 of them re-checked against a `T2N_SPLIT_AT_HEADING=0` run, manifest included). Of the
+  153 mid-sentence file boundaries a heuristic scan found in 28 books, 109 now keep the sentence whole in the previous file; the 44 left are
+  false positives of the scan, books split by pattern rather than outline, or titles that never
+  appear as a line of their page. A search index built from the corpus has to be rebuilt for the
+  changed files. Spec: `openspec/changes/split-at-heading/`.
+
 ## [0.8.3] — 2026-11-14 — Failing books held alone with a fix request; `--force` keeps figure links; gap chapters
 
 ### Added

@@ -1928,6 +1928,153 @@ def get_pdf_bookmarks(pdf_path: str) -> list[tuple[int, int, str]]:
         return []
 
 
+_CHAPTER_LABEL_RE = re.compile(
+    r'^\s*(?:chapter|chap\.?|part|section|unit|module)\s+(?:\d{1,3}|[ivxlcdm]{1,6})\s*[.:]?\s*$', re.I)
+_BARE_NUMBER_RE = re.compile(r'^\s*(\d{1,3})\s*[.:]?\s*$')
+
+
+def _is_chapter_label(line: str, title: str) -> bool:
+    """A line that is only a chapter label ("Chapter 5", "PART II"), or a bare number equal to the
+    chapter number the bookmark title carries (a page number printed at the top is not one)."""
+    if _CHAPTER_LABEL_RE.match(line):
+        return True
+    tokens = line.split()
+    if sum(1 for t in tokens if len(t) == 1) >= 4 and _CHAPTER_LABEL_RE.match(
+            re.sub(r'^(chapter|chap|part|section|unit|module)', r'\1 ', ''.join(tokens), flags=re.I)):
+        return True  # a letter-spaced label: "C H A P T E R  1 0 5"
+    m = _BARE_NUMBER_RE.match(line)
+    if not m:
+        return False
+    try:
+        from split_manifest import parse_chapter_number
+    except ImportError:  # imported as a package module
+        from .split_manifest import parse_chapter_number
+    return parse_chapter_number(title) == int(m.group(1))
+
+
+_PAGE_MARKER_ANY_RE = re.compile(r'^\s*<!-- page \d+ -->\s*$')
+# a printed page number alone on a line ("523", "xxi") is not text worth moving between files
+_BARE_PAGE_NO_RE = re.compile(r'^\s*(?:\d{1,4}|[ivxlcdm]{1,7})\s*$', re.I)
+
+
+def _find_heading_line(lines: list, lo: int, hi: int, target: str):
+    """First line j in [lo, hi) whose normalised text equals `target`, or equals it when 2-3
+    consecutive non-blank lines are joined by a space (a title wrapped over lines); None when
+    there is none. The FIRST match is used on purpose: when the title is printed more than once
+    on the page (a running header, a generic word such as "Treatment"), the first one is never
+    after the real heading, so a cut there only returns lines to the previous file that were
+    above the heading anyway — it can under-fix a page, it cannot move a chapter's own text."""
+    try:
+        from split_manifest import _heading_key
+    except ImportError:  # imported as a package module
+        from .split_manifest import _heading_key
+    # equality is taken with the spaces dropped: a printed heading is often letter-spaced or broken
+    # mid-word by the extractor ("RE HABILITATION OF THE CHILD"), and the same title further down
+    # the page is body text — matching only that one would strand the real heading in the
+    # previous file
+    target = target.replace(' ', '')
+    for j in range(lo, hi):
+        if not lines[j].strip():
+            continue
+        joined = lines[j]
+        if _heading_key(joined).replace(' ', '') == target:
+            return j
+        for k in (j + 1, j + 2):
+            if k >= hi or not lines[k].strip():
+                break
+            joined += ' ' + lines[k]
+            if _heading_key(joined).replace(' ', '') == target:
+                return j
+    return None
+
+
+def _heading_cuts(lines: list, chapters: list, runs: bool = True, why: list = None) -> list:
+    """Per chapter: (heading line, marker line of its page) when the chapter's file can start at
+    its heading line instead of the top of its page, else None.
+
+    A cut needs (1) the chapter's page strictly between its neighbours' pages (bookmarks sharing
+    one page form a run and are treated together; out-of-order bookmarks keep the page-top
+    split), (2) for every bookmark of the run a line of that page equal to its title once
+    normalised, in increasing order, and (3) at least one non-blank line between the marker and
+    the run's first heading — otherwise the heading already opens the page and nothing changes.
+    The whole run starts at its first heading, so the files written stay the same (a run writes
+    only its last bookmark). Lines directly above the heading that are only a chapter label
+    ("Chapter 5", "5", "PART II") move with it. Exact normalised equality only, never
+    similarity. `runs=False` (same-page merge off) skips runs of more than one bookmark.
+    `why`, when a list, receives one reason string per chapter (diagnostics only)."""
+    try:
+        from split_manifest import _heading_key
+    except ImportError:  # imported as a package module
+        from .split_manifest import _heading_key
+    n = len(chapters)
+    out = [None] * n
+    reasons = ['cut'] * n
+    i = 0
+    while i < n:
+        j = i
+        while j + 1 < n and chapters[j + 1][0] == chapters[i][0]:
+            j += 1
+        members = range(i, j + 1)
+        pg, marker = chapters[i][0], chapters[i][1]
+
+        def skip(reason):
+            for m in members:
+                reasons[m] = reason
+
+        if i > 0 and not chapters[i - 1][0] < pg:
+            skip('order')
+        elif j + 1 < n and not pg < chapters[j + 1][0]:
+            skip('order')
+        elif j > i and not runs:
+            skip('run_merge_off')
+        elif runs and not _has_text_outside_page_markers(
+                '\n'.join(lines[chapters[i - 1][1]:marker] if i > 0 else lines[:marker])):
+            # the file this cut would extend has no text today and is not written (or, for the
+            # front matter, not written): a cut must never bring a file into existence
+            skip('previous_file_empty')
+        else:
+            end = marker + 1
+            while end < len(lines) and not _PAGE_MARKER_ANY_RE.match(lines[end]):
+                end += 1
+            hits, lo, bad = [], marker + 1, None
+            for m in members:
+                target = _heading_key(chapters[m][2])
+                if len(target.replace(' ', '')) < 4:
+                    bad = 'short_title'
+                    break
+                h = _find_heading_line(lines, lo, end, target)
+                if h is None:
+                    bad = 'not_found' if j == i else 'run_not_found'
+                    break
+                hits.append(h)
+                lo = h + 1
+            if bad:
+                skip(bad)
+            else:
+                hit = hits[0]
+                # a chapter label line right above the first title belongs with it
+                k = hit - 1
+                while k > marker:
+                    if not lines[k].strip():
+                        k -= 1
+                        continue
+                    if _is_chapter_label(lines[k], chapters[i][2]):
+                        hit = k
+                        k -= 1
+                        continue
+                    break
+                if any(lines[x].strip() and not _BARE_PAGE_NO_RE.match(lines[x])
+                       for x in range(marker + 1, hit)):
+                    for m in members:
+                        out[m] = (hit, marker)
+                else:
+                    skip('no_residual')
+        i = j + 1
+    if why is not None:
+        why[:] = reasons
+    return out
+
+
 def split_by_bookmarks(content: str, out_dir: Path, bookmarks: list):
     """Split content using PDF bookmarks as chapter boundaries."""
     lines = content.split('\n')
@@ -1954,10 +2101,28 @@ def split_by_bookmarks(content: str, out_dir: Path, bookmarks: list):
     # Files with no text besides page markers are not written either.
     merge = os.environ.get('T2N_SPLIT_SAME_PAGE_MERGE', '1') != '0'
 
+    # Heading-line cut (default ON; T2N_SPLIT_AT_HEADING=0 restores the page-top split).
+    # cuts[i] = (line of chapter i's heading, marker line of its page) or None.
+    cuts = _heading_cuts(lines, chapters, runs=merge) if \
+        os.environ.get('T2N_SPLIT_AT_HEADING', '1') != '0' else [None] * len(chapters)
+
+    def head_of(i):
+        """Lines a chapter's file starts with: the heading line, or its page-marker line."""
+        if cuts[i] is None:
+            return chapters[i][1]
+        return cuts[i][0]
+
+    def body_of(i, end):
+        """The lines [start:end) of chapter i, with the page marker copied in front of a
+        heading cut."""
+        if cuts[i] is None:
+            return lines[chapters[i][1]:end]
+        return [lines[cuts[i][1]]] + lines[cuts[i][0]:end]
+
     written = []
 
     # Write front matter
-    front_end = chapters[0][1]
+    front_end = head_of(0)
     front = '\n'.join(lines[:front_end]).strip()
     if front and not (merge and not _has_text_outside_page_markers(front)):
         (out_dir / 'ch00_Front_Matter.md').write_text(front, encoding='utf-8')
@@ -1965,8 +2130,8 @@ def split_by_bookmarks(content: str, out_dir: Path, bookmarks: list):
 
     # Write each chapter
     for idx, (pg, line_start, title) in enumerate(chapters):
-        line_end = chapters[idx + 1][1] if idx + 1 < len(chapters) else len(lines)
-        ch_content = '\n'.join(lines[line_start:line_end])
+        line_end = head_of(idx + 1) if idx + 1 < len(chapters) else len(lines)
+        ch_content = '\n'.join(body_of(idx, line_end))
         # line_end < line_start (out-of-order bookmark) is deliberately left as before.
         if merge and line_end >= line_start and not _has_text_outside_page_markers(ch_content):
             continue

@@ -497,11 +497,18 @@ def reconstruct_full_text(src: Path, all_files) -> str:
     kept = []
     for t in texts:
         out = []
-        for page, chunk in _page_chunks(t):
+        for n_chunk, (page, chunk) in enumerate(_page_chunks(t)):
             if page is not None:
                 body = "\n".join(chunk[1:]).strip()
                 if page <= last and page in seen and seen[page] == body:
                     continue  # identical duplicate of a page already kept
+                if n_chunk == 0 and kept and page == last:
+                    # a file that opens with the marker of the page the previous file ends on:
+                    # the split cut that page at a chapter heading (T2N_SPLIT_AT_HEADING) and
+                    # copied the marker. One page, one marker: drop the copy, keep the text.
+                    seen[page] = (seen.get(page, "") + "\n" + body).strip()
+                    out.extend(chunk[1:])
+                    continue
                 seen.setdefault(page, body)
                 last = max(last, page)
             out.extend(chunk)
@@ -781,10 +788,16 @@ def resplit_book(src: Path, out_root: Path, idx: PdfIndex, config: dict, pdf_map
         for s in secs:
             f = None
             if s["pdf_page"] is not None:
-                for r in unit_recs:
-                    if r["pdf_page_start"] <= s["pdf_page"] <= r["pdf_page_end"]:
-                        f = r["file"]
-                        break
+                holding = [r for r in unit_recs
+                           if r["pdf_page_start"] <= s["pdf_page"] <= r["pdf_page_end"]]
+                if len(holding) > 1:
+                    # a page shared by two files (the split cut it at a chapter heading): the
+                    # section belongs to the file whose own title it carries, else the first
+                    key = sm._heading_key(s["title"])
+                    own = [r for r in holding if key and sm._heading_key(r["title"] or "") == key]
+                    holding = own or holding
+                if holding:
+                    f = holding[0]["file"]
             s["file"] = f
             sections.append(s)
         for k in ("toc_chapters", "chapter_level", "chapter_numbers_note"):

@@ -39,6 +39,7 @@ jobs:
           python test_chapter_numbers.py
           python test_runin_pairs.py
           python test_chapter_check.py
+          python test_split_at_heading.py
       - name: Run figures contract tests
         shell: bash
         working-directory: figures
