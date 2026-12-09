@@ -56,6 +56,9 @@ PyMuPDF 文字抽取，每頁約 130 毫秒。三個不那麼直覺的設計：
 
 - **靜默失敗偵測** — 原生文字層會**說謊**（CID/Identity-H 字型、PUA 碼位）。我們用亂碼率、字元密度、字型風險評分，抓出「抽得很順但其實是壞的」頁面，只把這些送去 OCR
 - **雙欄閱讀順序** — line-level 欄位分群重建雙欄的真實閱讀順序，並保留 exact-fallback，讓單欄頁面與最單純的抽取結果 byte-identical（`T2N_COLUMN_SORT=0` 可關閉）
+- **欄間距不在正中央時，先量再切**（0.9.0）— 欄位排序過去一律從頁面正中央切開。BMJ 這類頁面的欄間距在寬度 0.59 處，左欄每一行都跨過中線，輸出變成左右欄一行一行交錯（某篇論文 1,348 對相鄰正文行有 1,005 對跨欄）。現在先從欄寬的行量出真正的欄間距；中線切法會把行分錯邊時，該頁改用單純抽取（等於它的 `T2N_COLUMN_SORT=0` 輸出）（`T2N_COLUMN_GUTTER_CHECK=0` 恢復舊輸出）
+- **章節檔從標題那一行開始**（0.9.0）— 過去書籤切在該頁頂端，上一章的最後一句會掉進下一章的檔案。現在從印著章名的那一行切（正上方的 `Chapter 5`／`PART II` 標籤一起帶走），上面的文字留在上一個檔。作者 285 本書的 corpus 中有 142 本書的相鄰檔案之間有文字搬動（`T2N_SPLIT_AT_HEADING=0` 恢復舊輸出）
+- **批次轉檔最後做一次分診，含閱讀順序檢查**（0.9.0）— `--batch-dir` 會寫出 `OUTPUT_DIR/batch_manifest.json`，並對這次轉的書寫出 `batch_triage.json`。除了 OCR、表格、切分的判定，分診還用 PDF 本身的幾何量出每個雙欄頁的閱讀順序，任何一頁讀起來是交錯的，整本書就標成 `REVIEW`——這是其他檢查全部會放過的缺陷。只出報告（`T2N_BATCH_TRIAGE=0` 可略過）
 - **同頁書籤不再產生空章節檔** — Part 書籤和它的第一章常指向同一頁，過去會替 Part 留下 0-byte 的 `chNN_*.md`。現在落在同一頁的書籤合併成一個章節檔；留下的檔案檔名與內容不變，所以 `chNN` 編號會跳號。37 本真實書籍量測：空檔 1,220 → 1（頁碼倒退的書籤，刻意不處理）（`T2N_SPLIT_SAME_PAGE_MERGE=0` 恢復舊輸出）
 - **重轉會先清掉自己的舊章節檔** — 過去 `--batch-dir` 重轉一本書時，新章節檔只會依檔名覆蓋舊檔，新切法不再產生的章節就一直留在磁碟上、繼續被索引。現在 `full_text.md` 重寫成功後，會先刪掉這本書先前的切分檔（`chNN*.md`、`pages_NNNN-NNNN.md`，只限該書資料夾第一層）；轉檔失敗則保留舊檔，log 會列出每個被刪的檔名。39 本真實書籍量測：重轉原本會留下 1,214 個殘檔，全部沒有文字（`T2N_CLEAR_STALE_CHAPTERS=0` 可關閉）
 - **表格 pass 加閘門** — `pdfplumber` 的表格偵測是轉檔最慢的部分。我們用便宜的 `fitz` 前置檢查（框線特徵含三線表，加上多語 Table/表 關鍵字）先過濾，讓表格稀疏的書轉檔**快約 3.4 倍**又不漏表（`T2N_TABLE_GATE=0` 可關閉）
@@ -138,10 +141,25 @@ shared/       環境變數驅動的設定（config.py）
 
 ## 需求
 
-- Python 3.10+，`pip install -r requirements.txt`（或 `pip install -e .`，會多出 `t2n-convert` / `t2n-post-convert` 指令）
+- Python 3.10+，裝在虛擬環境裡：`python3 -m venv .venv`（Windows：`py -m venv .venv`），啟用後再 `pip install -r requirements.txt`（或 `pip install -e .`，會多出 `t2n-convert` / `t2n-post-convert` 指令）。Homebrew 的 Python 與新版 Debian／Ubuntu 會擋下裝到系統的 `pip install`（PEP 668）；逐步做法見 [`examples/quickstart.md`](examples/quickstart.md)
 - **純 CPU 是一等公民路徑**（數位原生 PDF，最常見的情況），不需要 GPU
 - 選用（處理掃描書的 OCR 階梯與語意搜尋）：NVIDIA GPU 或 Apple Silicon + [Surya OCR](https://github.com/VikParuchuri/surya)、[ollama](https://ollama.com) 加小視覺模型與 `qwen3-embedding:0.6b` embeddings，全部本機執行，資料不出你的電腦。抽圖與其 QC 閘門完全不需要這些（0.7.1 起為純計算）。見 [`docs/ocr-ladder.md`](docs/ocr-ladder.md) 的硬體分級表
-- 在 Windows 11 與 macOS 上測試過；Windows 特有的坑都在程式碼裡處理掉了（cp950 subprocess 解碼、路徑操作）
+- CI 在 Windows、macOS、Linux 上用 Python 3.10 與 3.12 跑測試，並在三個系統上從全新 checkout 跑 quickstart；另有一個 Windows job 用 cp1252 主控台（不開 UTF-8 模式）跑。Windows 特有的坑都在程式碼裡處理掉了（cp950 subprocess 解碼、路徑操作）
+
+## 更新
+
+轉檔工具會自己告訴你：GitHub 上有新版時，執行結束會印一行
+`textbook-to-note 有新版 X（你現在是 Y），對 AI 說『幫我更新轉檔工具』 · New version X (you have Y): ask your AI agent to update textbook-to-note`。檢查是工具裡的
+一般 Python 程式（`shared/update_check.py`）：一天最多一次（時間記在 `~/.cache/textbook-to-note/`），
+對 GitHub 公開的 releases API 發一個不需登入的請求，逾時 3 秒，不送出任何關於你或你的書的資料，
+不需要 GitHub 帳號。API 被限流時（每個 IP 每小時 60 次，一間教室共用一個對外 IP 很快就用完），改讀
+`main` 分支上 `pyproject.toml` 的版本，只多讀一次。沒有網路就什麼都不印。`T2N_UPDATE_CHECK=0`
+完全關閉（輸出與沒有這個功能的版本 byte-identical）。
+
+要更新，跟你的 AI agent 說「幫我更新轉檔工具」：[`AGENTS.md` § Updating](AGENTS.md#updating) 會帶它
+pull、重裝相依套件，並摘要你的版本之後 `CHANGELOG.md` 的變更。自己手動：在啟用的 venv 裡
+`git pull --ff-only`，再 `pip install -r requirements.txt`，然後讀 `CHANGELOG.md`。版本號承諾什麼：
+[`docs/versioning.md`](docs/versioning.md)。
 
 ## 費用
 

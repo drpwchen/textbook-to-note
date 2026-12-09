@@ -71,10 +71,20 @@ through `fitz` alone and never touch it.
 
 ## Step 2: Install dependencies
 
+Check the interpreter first: `python3 --version` (Windows: `py --version`) must say 3.10 or
+newer — the `python3` of Apple's command-line tools is 3.9, and every CLI here stops on 3.9 with
+`textbook-to-note needs Python 3.10 or newer`. Then create a virtual environment in the clone
+and install into it — a system-wide `pip install` is refused by Homebrew's Python and current
+Debian/Ubuntu (PEP 668), and macOS has no `pip` command outside a venv:
+
 ```bash
+python3 -m venv .venv            # Windows: py -m venv .venv
+source .venv/bin/activate        # Windows PowerShell: .venv\Scripts\Activate.ps1 · Git Bash: source .venv/Scripts/activate
 pip install -r requirements.txt
 ```
 
+On Debian/Ubuntu `python3 -m venv` needs `sudo apt install python3-venv`. With the venv active,
+`python` is the venv's interpreter on every OS; the commands below assume it is active.
 (`pip install -e .` from the clone does the same and also puts `t2n-convert`,
 `t2n-post-convert` and `t2n-split-validate` on `PATH`.)
 `requirements.txt` covers **only** the core converter. EPUB needs the `pandoc`
@@ -238,8 +248,9 @@ Once set up, the day-to-day loop is:
 When the user says "幫我更新轉檔工具" / "update the converter":
 
 `convert.py` and `post_convert.py` print one line at the end of a run when GitHub has a newer
-release — `textbook-to-note 有新版 X（你現在是 Y），對 AI 說『幫我更新轉檔工具』`. The check is in
-the program (`shared/update_check.py`, at most once a day, 3 s timeout, no user data sent);
+release — `textbook-to-note 有新版 X（你現在是 Y），對 AI 說『幫我更新轉檔工具』 · New version X (you have Y): ask your AI agent to update textbook-to-note`. The check is in
+the program (`shared/update_check.py`, at most once a day, 3 s timeout, no user data sent; when
+the API is rate-limited it reads the version of `pyproject.toml` on `main` instead);
 `T2N_UPDATE_CHECK=0` turns it off. Steps:
 
 1. Note the installed version: the `version = "…"` line of `pyproject.toml` in the clone.
@@ -247,8 +258,8 @@ the program (`shared/update_check.py`, at most once a day, 3 s timeout, no user 
    be overwritten, stop and ask — never discard them.
 3. Pull: `git -C <clone> pull --ff-only`. (A Claude Code plugin install updates with
    `/plugin update` instead.)
-4. Reinstall dependencies the same way they were installed in Step 2:
-   `pip install -r requirements.txt` (or `pip install -e .`).
+4. Reinstall dependencies the same way they were installed in Step 2, with the clone's venv
+   active: `pip install -r requirements.txt` (or `pip install -e .`).
 5. Read `CHANGELOG.md` from the top down to the section of the old version, and tell the user in
    their language what changed **for them** — especially entries that say an existing corpus
    changes on the next run or the search index has to be rebuilt. Offer to do that step.

@@ -9,17 +9,46 @@ step 5 is optional semantic search.
 
 You need: Python 3.10+, git, and [Claude Code](https://code.claude.com/docs) for step 4.
 
-## 1 · Get the code and install (≈30 s)
+## 1 · Check Python, get the code and install (≈30 s)
+
+First check the Python version — it must say 3.10 or newer:
+
+```bash
+python3 --version
+```
+
+On Windows the command is `py --version`. If it prints 3.9 or older (the `python3` that
+comes with Apple's command-line tools is 3.9), install a current Python from
+[python.org](https://www.python.org/downloads/) or with `brew install python` first.
+
+**macOS / Linux** (Terminal, bash or zsh):
 
 ```bash
 git clone https://github.com/drpwchen/textbook-to-note
 cd textbook-to-note
-python -m venv .venv
-source .venv/bin/activate          # macOS / Linux
-# Windows Git Bash:   source .venv/Scripts/activate
-# Windows PowerShell: .venv\Scripts\Activate.ps1
+python3 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
 ```
+
+On Debian / Ubuntu, `python3 -m venv` needs the `python3-venv` package
+(`sudo apt install python3-venv`).
+
+**Windows** (PowerShell):
+
+```powershell
+git clone https://github.com/drpwchen/textbook-to-note
+cd textbook-to-note
+py -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+In Git Bash the activate line is `source .venv/Scripts/activate`. If PowerShell refuses to
+run `Activate.ps1`, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once.
+
+With the venv active, `python` is the venv's Python on every OS, so the steps below say
+`python`. Every command from here on works unchanged in bash, zsh and PowerShell.
 
 ## 2 · Convert the sample PDF (≈1 s)
 
@@ -37,14 +66,12 @@ Converted: 1 | Failed (Surya unavailable): 0 | Errors: 0
 ```
 
 The markdown lands in `output/OpenStax_Anatomy-and-Physiology-Ch1_1e_2013/`, with a
-`<!-- page N -->` marker at each PDF page. A recent PyMuPDF prints a `FutureWarning` about
-the `fitz` name; it is harmless.
+`<!-- page N -->` marker at each PDF page.
 
 ## 3 · Re-split into a corpus (< 1 s)
 
 ```bash
-python converter/convert.py --resplit output --out corpus --pdf-root books \
-    --split-config examples/sample/_split_config.json
+python converter/convert.py --resplit output --out corpus --pdf-root books --split-config examples/sample/_split_config.json
 python converter/split_manifest.py --validate corpus
 ```
 
@@ -93,8 +120,7 @@ with that line — again with `<ayl-python>`, not a bare `python`: Claude Code s
 with exactly the interpreter you name, and one without `lancedb` fails to connect:
 
 ```bash
-claude mcp add ask-your-library -e VAULT_SEARCH_TEXTBOOK_DB_PATH=<path printed above> \
-    -- <ayl-python> <ask-your-library>/server/mcp_server.py
+claude mcp add ask-your-library -e VAULT_SEARCH_TEXTBOOK_DB_PATH=<path printed above> -- <ayl-python> <ask-your-library>/server/mcp_server.py
 ```
 
 In a new Claude Code session:
@@ -128,8 +154,10 @@ started for the test from a config file with that path instead of `claude mcp ad
 3.3.0's README and was not re-run for this page.
 The run called the venv's interpreter directly (`.venv/Scripts/python`) instead of
 activating it, and started from an export of this repository's tree rather than a fresh
-`git clone`. The macOS / Linux / PowerShell activation lines are the standard equivalents and
-were not run for this page.
+`git clone`. Steps 1–3 as written on this page (the bash blocks of steps 2–3, after step 1's
+venv for that OS) are what the `quickstart` job in
+[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs on Windows, macOS and Linux;
+the PowerShell block of step 1 is not run there.
 
 ## Next
 
@@ -149,17 +177,44 @@ Python；第 5 步的語意搜尋是選配。
 
 需要：Python 3.10+、git，第 4 步要 [Claude Code](https://code.claude.com/docs)。
 
-### 1 · 取得程式並安裝（約 30 秒）
+### 1 · 確認 Python、取得程式並安裝（約 30 秒）
+
+先確認 Python 版本，必須是 3.10 以上：
+
+```bash
+python3 --version
+```
+
+Windows 的指令是 `py --version`。如果印出 3.9 或更舊（macOS 隨 Apple 命令列工具附的 `python3`
+就是 3.9），先從 [python.org](https://www.python.org/downloads/) 或用 `brew install python` 裝新版。
+
+**macOS／Linux**（終端機，bash 或 zsh）：
 
 ```bash
 git clone https://github.com/drpwchen/textbook-to-note
 cd textbook-to-note
-python -m venv .venv
-source .venv/bin/activate          # macOS / Linux
-# Windows Git Bash：   source .venv/Scripts/activate
-# Windows PowerShell：.venv\Scripts\Activate.ps1
+python3 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
 ```
+
+Debian／Ubuntu 上 `python3 -m venv` 需要 `python3-venv` 套件（`sudo apt install python3-venv`）。
+
+**Windows**（PowerShell）：
+
+```powershell
+git clone https://github.com/drpwchen/textbook-to-note
+cd textbook-to-note
+py -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+Git Bash 的 activate 那行改成 `source .venv/Scripts/activate`。PowerShell 若拒絕執行
+`Activate.ps1`，先跑一次 `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`。
+
+venv 啟用後，每個作業系統上的 `python` 都是 venv 裡的 Python，所以以下步驟都寫 `python`；
+從這裡開始的每條指令在 bash、zsh、PowerShell 都能原樣貼上。
 
 ### 2 · 轉換範例 PDF（約 1 秒）
 
@@ -171,13 +226,11 @@ python converter/convert.py --batch-dir books
 
 應該看到 `33p, 5t, 39f, 3 pseudo-table rejected` 和 `Converted: 1`。markdown 在
 `output/OpenStax_Anatomy-and-Physiology-Ch1_1e_2013/`，每個 PDF 頁開頭有 `<!-- page N -->`。
-新版 PyMuPDF 會印一行 `fitz` 的 `FutureWarning`，不影響結果。
 
 ### 3 · 重切成 corpus（不到 1 秒）
 
 ```bash
-python converter/convert.py --resplit output --out corpus --pdf-root books \
-    --split-config examples/sample/_split_config.json
+python converter/convert.py --resplit output --out corpus --pdf-root books --split-config examples/sample/_split_config.json
 python converter/split_manifest.py --validate corpus
 ```
 
@@ -221,8 +274,7 @@ venv==（不是本 repo 的：它需要 `lancedb` 等套件，本 repo 的 `requ
 `lancedb` 的直譯器會連不上：
 
 ```bash
-claude mcp add ask-your-library -e VAULT_SEARCH_TEXTBOOK_DB_PATH=<上面印出的路徑> \
-    -- <ayl-python> <ask-your-library>/server/mcp_server.py
+claude mcp add ask-your-library -e VAULT_SEARCH_TEXTBOOK_DB_PATH=<上面印出的路徑> -- <ayl-python> <ask-your-library>/server/mcp_server.py
 ```
 
 開新的 Claude Code session 問：
@@ -251,4 +303,6 @@ Ollama 用本機 GPU）。n = 1，只看數量級。
 `claude mcp add` 指令另外驗過較早的寫法（`claude mcp list` → `✔ Connected`）；現在的寫法
 （`<ayl-python>`、不設 `VAULT_PATH`）照 ask-your-library 3.3.0 的 README，這頁沒有重跑。實測直接呼叫 venv 的
 直譯器（`.venv/Scripts/python`），沒有先 activate；程式碼取自本 repo 匯出的檔案樹，不是全新的
-`git clone`。macOS／Linux／PowerShell 的 activate 指令是標準對應寫法，這頁沒有實跑。
+`git clone`。本頁第 1–3 步的寫法（第 2–3 步的 bash 區塊，接在第 1 步該作業系統的 venv 之後）就是
+[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) 的 `quickstart` job 在 Windows、macOS、Linux
+上執行的內容；第 1 步的 PowerShell 區塊沒有在 CI 跑。
