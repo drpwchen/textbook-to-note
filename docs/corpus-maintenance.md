@@ -19,15 +19,20 @@ assembles them, so a bad conversion gets found only when a human happens to look
 particular book. This is that missing step.
 
 ```
-python converter/triage_report.py MANIFEST.json [--corpus DIR] [--json OUT.json]
+python converter/triage_report.py MANIFEST.json [--corpus DIR] [--json OUT.json] [--no-reading-order]
 ```
+
+Since 0.9.0, `--batch-dir` runs this itself: it appends one entry per converted book to
+`OUTPUT_DIR/batch_manifest.json` and writes the triage of that run's books to
+`OUTPUT_DIR/batch_triage.json` (`T2N_BATCH_TRIAGE=0` skips the triage; the manifest is still
+written). Converted markdown and the exit code are unaffected.
 
 It sorts every book into one of four tiers, each with the reason and the evidence:
 
 | Tier | Meaning |
 |------|---------|
 | `BLOCKED` | Unusable as a source — near-empty output, or the table pass never ran |
-| `REVIEW` | Usable, but a specific claim can be wrong (table data loss, high flag rate, flagged dosage values) — check the PDF before citing |
+| `REVIEW` | Usable, but a specific claim can be wrong (table data loss, high flag rate, flagged dosage values, two-column pages read interleaved) — check the PDF before citing |
 | `ODD` | Structurally strange but probably fine (chapter split way off, table count collapsed) |
 | `OK` | Nothing tripped |
 
@@ -38,6 +43,14 @@ genuinely an outlier among its peers, not just above some round number. An absol
 flagging nothing. The constants at the top of the file record the measured median / p90 / max for
 each signal. **Re-derive them whenever the table pipeline changes** — a pipeline that gets better
 makes yesterday's p90 flag half the shelf again.
+
+**Reading order.** Every other signal looks at characters, tables or chapters; a page whose two
+columns come out interleaved line by line passes all of them. For an entry that names its `pdf`,
+triage runs `reading_order_check.py`: on each two-column page (measured gutter) it locates the
+column lines in the page's `full_text.md` section and counts how often consecutive ones switch
+sides. A rate above 0.30 is an interleaved page; one such page makes the book `REVIEW`, with the
+pages named. Row-laid tables also switch sides every row, so read the page before acting. On its
+own: `python converter/reading_order_check.py BOOK.pdf full_text.md [--json OUT]`.
 
 ## `strip_fake_tables.py` — clean up a corpus converted by an older build
 
