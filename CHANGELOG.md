@@ -33,6 +33,40 @@ loose semantic versioning.
   appear as a line of their page. A search index built from the corpus has to be rebuilt for the
   changed files. Spec: `openspec/changes/split-at-heading/`.
 
+### Fixed
+- **Two-column journal pages with an off-centre gutter no longer come out one line left, one
+  line right.** The text-layer column sort split every page at its centre. On BMJ-style pages
+  (a left margin strip pushes the gutter to 0.59 of the width), every line of the left column
+  straddled the centre, was filed as a full-width separator, and the output alternated between
+  the columns line by line. Meng 2026 (BMJ 395:e101057) had 1,005 of 1,348 adjacent body-line
+  pairs on pages 2–20 switching columns.
+
+  After the centre split accepts a page, the converter now measures the real gutter from the
+  column-width lines. If the centre split misfiles lines that have a column line beside them
+  across that gutter, the page is declined and gets plain `get_text()` text — exactly its
+  `T2N_COLUMN_SORT=0` output. It is not re-sorted at the measured gutter: on row-laid
+  tables, that swaps one scramble for another.
+
+  Measured effect:
+  - **Two BMJ research papers:** 17 of 20 and 10 of 13 pages change, and their body text now
+    reads in order.
+  - **Known gap:** a page whose body text beside a table runs fewer than 5 column lines per side
+    finds no gutter and keeps the old interleave. One such page in the second paper: 4 lines a
+    side under a table.
+  - **Unchanged:** a symmetric Frontiers paper is byte-identical, as are BMC, PLOS and MDPI
+    papers.
+  - **Guideline corpus:** 20 of 5,283 pages change (BMJ-family first pages, row-laid
+    recommendation tables, sidebar pages). Every changed page equals its
+    `T2N_COLUMN_SORT=0` text. With the check off, all 5,283 pages are identical to 0.8.3.
+  - **Author's textbook library:** 792 books, up to 25 sampled pages each. 118 of 16,418
+    sampled pages change, mostly multi-column reference lists, row-laid tables and figure
+    pages, which the centre split had scrambled. About 20 of the 118 (12 books) were read
+    in full, plus the 3 pages where a column-switch metric did not improve; none got worse.
+    The other ~95 were checked by the metric only.
+
+  `T2N_COLUMN_GUTTER_CHECK=0` restores the old output. Spec:
+  `openspec/changes/column-sort-offcentre-gutter/`.
+
 ## [0.8.3] — 2026-11-14 — Failing books held alone with a fix request; `--force` keeps figure links; gap chapters
 
 ### Added

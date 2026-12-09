@@ -40,6 +40,7 @@ jobs:
           python test_runin_pairs.py
           python test_chapter_check.py
           python test_split_at_heading.py
+          python test_column_gutter_check.py
       - name: Run figures contract tests
         shell: bash
         working-directory: figures
