@@ -50,6 +50,9 @@ loose semantic versioning.
   Measured effect:
   - **Two BMJ research papers:** 17 of 20 and 10 of 13 pages change, and their body text now
     reads in order.
+  - **Known gap:** a page whose body text beside a table runs fewer than 5 column lines per side
+    finds no gutter and keeps the old interleave. One such page in the second paper: 4 lines a
+    side under a table.
   - **Unchanged:** a symmetric Frontiers paper is byte-identical, as are BMC, PLOS and MDPI
     papers.
   - **Guideline corpus:** 20 of 5,283 pages change (BMJ-family first pages, row-laid
