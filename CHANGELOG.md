@@ -53,7 +53,7 @@ loose semantic versioning.
   153 mid-sentence file boundaries a heuristic scan found in 28 books, 109 now keep the sentence whole in the previous file; the 44 left are
   false positives of the scan, books split by pattern rather than outline, or titles that never
   appear as a line of their page. A search index built from the corpus has to be rebuilt for the
-  changed files. Spec: `openspec/changes/split-at-heading/`.
+  changed files. Spec: `openspec/changes/archive/split-at-heading/`.
 
 ### Fixed
 - **Two-column journal pages with an off-centre gutter no longer come out one line left, one
