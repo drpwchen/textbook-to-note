@@ -30,6 +30,13 @@ Schema 1 (fields may be ADDED in later versions, never renamed or re-defined):
 """
 from __future__ import annotations
 
+import sys
+if sys.version_info < (3, 10):  # before anything that needs 3.10 is evaluated
+    sys.stderr.write("textbook-to-note needs Python 3.10 or newer (this is %d.%d.%d)\n"
+                     % sys.version_info[:3])
+    sys.exit(2)
+
+
 import argparse
 import json
 import os
@@ -494,7 +501,7 @@ def insert_deep_headings(out_dir: Path, written: list[str], bookmarks, split_lev
 def _writeback_tail(data: bytes, page_count: int) -> bool:
     """True when the PDF's last incremental update only added an outline that the previous
     revision did not have — the signature of converter ≤ 0.7.3 writing guessed bookmarks."""
-    import fitz
+    import pymupdf as fitz
     ends = [m.start() for m in re.finditer(rb"%%EOF", data)]
     if len(ends) < 2:
         return False
@@ -515,7 +522,7 @@ def _writeback_tail(data: bytes, page_count: int) -> bool:
 def read_pdf_meta(pdf_path) -> dict:
     """One read of a PDF: outline, page labels (only from its own page-label table), page
     count, and whether its outline was written by an old converter. Never writes."""
-    import fitz
+    import pymupdf as fitz
     data = Path(pdf_path).read_bytes()
     doc = fitz.open(stream=data, filetype="pdf")
     try:
@@ -795,6 +802,11 @@ def book_dirs(corpus: Path, only=None) -> list[Path]:
 
 
 def main(argv=None) -> int:
+    # A console that cannot encode a marker like \u2713 (cp950, cp1252, redirected output) gets
+    # "?" instead of a crash; on a UTF-8 stdout nothing changes.
+    for _stream in (sys.stdout, sys.stderr):
+        if getattr(_stream, "errors", None) == "strict" and hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(errors="replace")
     ap = argparse.ArgumentParser(description="Validate _manifest.json for each book of a corpus")
     ap.add_argument("--validate", metavar="CORPUS", required=True)
     ap.add_argument("--book", action="append", help="only this book folder (repeatable)")

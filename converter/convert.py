@@ -22,7 +22,14 @@ A list value is an alias: `--batch both_volumes` converts every book it names. `
 may start with `~`. If books.json doesn't exist, --batch prints the expected format and exits.
 """
 
-import fitz
+import sys
+if sys.version_info < (3, 10):  # before anything that needs 3.10 is evaluated
+    sys.stderr.write("textbook-to-note needs Python 3.10 or newer (this is %d.%d.%d)\n"
+                     % sys.version_info[:3])
+    sys.exit(2)
+
+
+import pymupdf as fitz
 import pdfplumber
 import io
 import os
@@ -162,7 +169,9 @@ def clean_text(text: str) -> str:
 SEP = SEP_CLASS
 FIG_TABLE_PATTERNS = [
     # English patterns
-    rf'(?:Fig(?:ure)?\.?\s*\d+{SEP}\d+[A-Za-z]*(?:\s*(?:and|to|,)\s*[A-Za-z])?)',
+    # "Figure 2.3a and b" / "Figure 5.1A to C" take the trailing panel letter; "Figure 1.4 and
+    # Figure 1.5" must not take the "F" (the marker then split the word: "F <!-- REF -->igure").
+    rf'(?:Fig(?:ure)?\.?\s*\d+{SEP}\d+[A-Za-z]*(?:\s*(?:and|to|,)\s*[A-Za-z](?![A-Za-z]))?)',
     rf'(?:(?:TABLE|Table)\s*\d+{SEP}\d+[A-Za-z]*)',
     rf'(?:Box\s*\d+{SEP}\d+)',
     # Chinese patterns
@@ -2875,6 +2884,16 @@ def surya_ocr_pdf(pdf_path: str, out_md_path: str, dpi: int = 300, batch_size: i
         except Exception: pass
 
 
+def batch_sources(root_dir: Path) -> list:
+    """Every PDF under root_dir (sorted), then every EPUB (sorted). The suffix is matched
+    case-insensitively: pathlib's glob is case-sensitive on macOS/Linux, so `rglob("*.pdf")`
+    silently skipped `Book.PDF` there. macOS AppleDouble files (`._Book.pdf`, written next to
+    every file on a non-Apple-formatted drive) are not books and are skipped."""
+    files = [p for p in root_dir.rglob("*") if not p.name.startswith("._") and p.is_file()]
+    return (sorted(p for p in files if p.suffix.lower() == ".pdf")
+            + sorted(p for p in files if p.suffix.lower() == ".epub"))
+
+
 def batch_dir_convert(root_dir: Path, force: bool = False, force_surya: bool = False):
     """Convert all PDFs and EPUBs in root_dir recursively."""
     progress = load_progress()
@@ -2883,7 +2902,7 @@ def batch_dir_convert(root_dir: Path, force: bool = False, force_surya: bool = F
 
     # Find all PDFs and EPUBs
     all_pdfs = []
-    sources = sorted(root_dir.rglob("*.pdf")) + sorted(root_dir.rglob("*.epub"))
+    sources = batch_sources(root_dir)
     for pdf in sources:
         rel = str(pdf.relative_to(root_dir))
 
@@ -3093,6 +3112,14 @@ def write_batch_manifest(entries: list) -> dict | None:
 
 # === CLI ===
 def main():
+    # A console that cannot encode a marker like \u2713 (cp950, cp1252, redirected output) gets
+    # "?" instead of a crash; on a UTF-8 stdout nothing changes.
+    for _stream in (sys.stdout, sys.stderr):
+        if getattr(_stream, "errors", None) == "strict" and hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(errors="replace")
+    # One line at the very end of the output when a newer release exists (T2N_UPDATE_CHECK=0: off).
+    from shared import update_check
+    update_check.register()
     parser = argparse.ArgumentParser(description="Convert PDF/EPUB textbooks to searchable markdown")
     parser.add_argument("pdf_path", nargs="?", help="Path to a single PDF/EPUB to convert")
     parser.add_argument("output_path", nargs="?", help="Output markdown path (or folder, for epub)")

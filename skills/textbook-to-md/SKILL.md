@@ -288,6 +288,13 @@ run first; the on-demand gate handles extraction from the PDF regardless.
 `Fig_32-1_AuthorName.jpeg`. Avoids filename collisions across books in your
 attachments folder.
 
+## Updating the converter
+
+If a run ends with `textbook-to-note 有新版 …，對 AI 說『幫我更新轉檔工具』 · New version … (you have …): ask your AI agent to update textbook-to-note`, or the user asks to update,
+follow `AGENTS.md` § Updating (git pull — or, for a ZIP download, a fresh folder with the user's data moved over — reinstall dependencies, summarise `CHANGELOG.md` since the
+installed version). The notice is printed by the converter itself; do not go looking for releases
+yourself.
+
 ## Known limitations
 
 - **Image-based tables** (scanned/embedded as pictures): the table extractor

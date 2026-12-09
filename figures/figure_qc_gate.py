@@ -44,6 +44,13 @@ Configuration (env vars, see shared/config.py for BOOKS_DIR / OUTPUT_DIR):
 """
 from __future__ import annotations
 
+import sys
+if sys.version_info < (3, 10):  # before anything that needs 3.10 is evaluated
+    sys.stderr.write("textbook-to-note needs Python 3.10 or newer (this is %d.%d.%d)\n"
+                     % sys.version_info[:3])
+    sys.exit(2)
+
+
 import argparse
 import base64
 import json
@@ -152,7 +159,7 @@ def qc_text_bleed(pdf_path: str | None, page_idx: int | None,
     if not pdf_path or page_idx is None or not bbox:
         return (True, "skip:no_pdf_context")
     try:
-        import fitz
+        import pymupdf as fitz
         doc = fitz.open(pdf_path)
         page = doc[page_idx]
         # Only PROSE (caption / body paragraphs) counts as bleed — that is the real
@@ -336,7 +343,7 @@ def ollama_suggest_bbox(pdf_path: str, page_idx: int, caption: str) -> tuple | N
     if not _ollama_alive():
         return None
     try:
-        import fitz
+        import pymupdf as fitz
         doc = fitz.open(pdf_path)
         page = doc[page_idx]
         pw, ph = page.rect.width, page.rect.height
@@ -392,7 +399,7 @@ def is_decoration(bb, pw, ph) -> bool:
 
 def extract_raw_candidates(pdf_path: str, page_idx: int) -> list[dict]:
     """Return all non-decoration raw images on a page, largest first."""
-    import fitz
+    import pymupdf as fitz
     doc = fitz.open(pdf_path)
     page = doc[page_idx]
     pw, ph = page.rect.width, page.rect.height
@@ -478,7 +485,7 @@ def geometric_match_bbox(pdf_path: str, page_idx: int, fig_id: str) -> tuple | N
     Multi-panel figures whose panels are separate rasters are handled: every
     raster nearest the same caption is unioned.
     """
-    import fitz
+    import pymupdf as fitz
     PAD = 6
     TOL = 30  # allow caption to sit slightly inside the image's top/bottom edge
     target = normalize_fig_id(fig_id)
@@ -652,7 +659,7 @@ def xref_is_ink_separation(pdf_path: str, xref: int) -> bool:
     because ink-amount semantics (1.0 = max ink = dark) are misread as
     brightness (1.0 = white). Caller must use render_bbox instead.
     """
-    import fitz
+    import pymupdf as fitz
     try:
         doc = fitz.open(pdf_path)
         info = doc.xref_object(xref)
@@ -671,7 +678,7 @@ def render_bbox(pdf_path: str, page_idx: int, bbox: tuple, out_path: Path,
                 zoom: float = 2.0) -> bool:
     """Render a region of the page to PNG/JPEG."""
     try:
-        import fitz
+        import pymupdf as fitz
         doc = fitz.open(pdf_path)
         page = doc[page_idx]
         clip = fitz.Rect(*bbox)
@@ -689,7 +696,7 @@ def render_bbox(pdf_path: str, page_idx: int, bbox: tuple, out_path: Path,
 
 def extract_xref_image(pdf_path: str, xref: int, out_path: Path) -> bool:
     try:
-        import fitz
+        import pymupdf as fitz
         doc = fitz.open(pdf_path)
         info = doc.extract_image(xref)
         out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -846,7 +853,7 @@ def gate(book: str, fig_id: str, caption: str, out_path: Path,
     if have_pdf and fig_id:
         try:
             import figure_scanned as _scan
-            import fitz as _fitz
+            import pymupdf as _fitz
             _doc = _fitz.open(pdf_path)
             _page = _doc[page_idx]
             _decision = _scan._select_backend(_page)
@@ -1138,4 +1145,9 @@ def main():
 
 
 if __name__ == "__main__":
+    # A console that cannot encode a marker like \u2713 (cp950, cp1252, redirected output) gets
+    # "?" instead of a crash; on a UTF-8 stdout nothing changes.
+    for _stream in (sys.stdout, sys.stderr):
+        if getattr(_stream, "errors", None) == "strict" and hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(errors="replace")
     main()

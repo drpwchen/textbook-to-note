@@ -68,6 +68,9 @@ PyMuPDF text extraction at ~130 ms/page. Two non-obvious pieces:
 
 - **Silent-failure detection** — a native text layer can *lie* (CID/Identity-H fonts, PUA codepoints). We score glyph-garble ratio, character density, and font risk to catch pages that "extracted fine" but didn't, and route only those to OCR.
 - **Column-aware reading order** — line-level column clustering reconstructs true reading order on two-column layouts, with an exact-fallback path so single-column pages are byte-identical to the trivial extraction. (`T2N_COLUMN_SORT=0` to disable.)
+- **Off-centre gutters are measured, not assumed** (0.9.0) — the column sort used to split every page at its centre. On BMJ-style pages, whose gutter sits at 0.59 of the width, every left-column line straddled the centre and the output alternated between the columns line by line (1,005 of 1,348 adjacent body-line pairs in one paper). The converter now measures the real gutter from the column-width lines; when the centre split would misfile lines across it, the page gets plain extraction (its `T2N_COLUMN_SORT=0` text) instead. (`T2N_COLUMN_GUTTER_CHECK=0` restores the old output.)
+- **Chapter files start at their heading line** (0.9.0) — a bookmark used to cut at the top of its page, so the previous chapter's last sentence landed in the next chapter's file. A split now cuts at the line that carries the chapter title (a `Chapter 5` / `PART II` label right above it goes along); the text above stays in the previous file. On the author's 285-book corpus 142 books get text moved between adjacent files. (`T2N_SPLIT_AT_HEADING=0` restores the old output.)
+- **A batch ends with a triage that checks reading order** (0.9.0) — `--batch-dir` writes `OUTPUT_DIR/batch_manifest.json` and a `batch_triage.json` for the books it converted. Besides OCR, table and split verdicts, the triage measures each two-column page's reading order from the PDF's own geometry and marks a book `REVIEW` when any page reads interleaved — the one defect every other check passes. Report only. (`T2N_BATCH_TRIAGE=0` skips it.)
 - **No empty chapter files from same-page bookmarks** — a Part bookmark and its first chapter usually point at the same page, which used to leave a 0-byte `chNN_*.md` for the Part. Bookmarks that land on the same page now collapse into one chapter file; surviving files keep their names and bytes, so `chNN` numbering has gaps. Measured on 37 real books: 1,220 empty files → 1 (an out-of-order bookmark, deliberately left as is). (`T2N_SPLIT_SAME_PAGE_MERGE=0` restores the old output.)
 - **Re-conversion clears its own old chapter files** — `--batch-dir` used to write a re-converted book's new chapter files over the old ones by name only, so any chapter the new split no longer produces stayed on disk and kept being indexed. After `full_text.md` is rewritten, the book's previous split files (`chNN*.md`, `pages_NNNN-NNNN.md`, only directly in that book's folder) are deleted first; a failed conversion leaves them in place, and the run log names every removed file. Measured on 39 real books: a re-conversion would have left 1,214 stale files behind, all of them without text. (`T2N_CLEAR_STALE_CHAPTERS=0` to disable.)
 - **Re-split an existing corpus without re-converting** — `convert.py --resplit <corpus> --out <new dir> --pdf-root <dir>` re-splits every book's `full_text.md` by its PDF outline into a *new* directory (the source corpus and the PDFs are never written; it refuses an `--out` that overlaps either). Each book gets a `_manifest.json` — every file's PDF page range, the **real chapter number taken from the title** (not the bookmark's position), its kind (body / references / front / back), the PDF's printed page labels when it has them, and every outline entry — and is checked by a validator (no empty chapter, no page claimed by two files or skipped, chapter numbers increasing without gaps, each chapter's first pages match its title, chapter count equals the outline's). Books whose outline is broken are fixed by a per-book entry in `_split_config.json` (which outline level is the chapter, a title regex, a page offset, locating chapters by title in the text, …; every entry needs a `reason`), never by code. On the author's corpus (several hundred books): 0-byte chapter files 5,046 → 0, every book passes the validator, and a hand check of 100 random chapters found the chapter number right in 99; the miss was a book whose outline, merged from per-chapter PDFs, numbered every chapter +7 without failing any check — fixed by its config entry. `python converter/split_manifest.py --validate <dir>` re-runs the checks. `post_convert.py` holds a book that fails them alone under `_held/` (out of search; every other book is still indexed) with a `_fix_request.md` an AI agent can work from ([docs/corpus-maintenance.md](docs/corpus-maintenance.md#when-a-resplit-book-fails-validation)). Optional: `T2N_SPLIT_DEEP_HEADINGS=1` also writes outline entries below the split level into the chapter files as `##` / `###` headings (default off).
@@ -151,10 +154,30 @@ shared/       env-driven configuration (config.py)
 
 ## Requirements
 
-- Python 3.10+, `pip install -r requirements.txt` (or `pip install -e .` for the `t2n-convert` / `t2n-post-convert` commands)
+- Python 3.10+ in a virtual environment: `python3 -m venv .venv` (Windows: `py -m venv .venv`), activate it, then `pip install -r requirements.txt` (or `pip install -e .` for the `t2n-convert` / `t2n-post-convert` commands). Homebrew's Python and current Debian/Ubuntu refuse a system-wide `pip install` (PEP 668); the step-by-step version is in [`examples/quickstart.md`](examples/quickstart.md)
 - **CPU-only is a first-class path** for born-digital PDFs (the common case) — no GPU needed
 - Optional, for scanned books (OCR ladder) and semantic search: an NVIDIA GPU or Apple Silicon + [Surya OCR](https://github.com/VikParuchuri/surya), [ollama](https://ollama.com) with a small vision model and `qwen3-embedding:0.6b` for embeddings — all local, nothing leaves your machine. Figure extraction and its QC gate need none of this (pure computation since 0.7.1). See the hardware-tier table in [`docs/ocr-ladder.md`](docs/ocr-ladder.md).
-- Tested on Windows 11 and macOS; Windows-specific gotchas are handled in code (cp950 subprocess decoding, atomic-ish path ops)
+- CI runs the test suite on Windows, macOS and Linux with Python 3.10 and 3.12, and the quickstart from a fresh checkout on all three; one Windows job runs it with a cp1252 console (no UTF-8 mode). Windows-specific gotchas are handled in code (cp950 subprocess decoding, atomic-ish path ops)
+
+## Updating
+
+The converter tells you itself: at the end of a run it prints one line when a newer release is
+on GitHub — `textbook-to-note 有新版 X（你現在是 Y），對 AI 說『幫我更新轉檔工具』 · New version X (you have Y): ask your AI agent to update textbook-to-note`. The check is
+plain Python in the tool (`shared/update_check.py`): at most once a day (the time is cached in
+`~/.cache/textbook-to-note/`), one unauthenticated request to GitHub's public releases API with a
+3-second timeout, nothing about you or your books sent, no GitHub account needed. When the API
+is rate-limited (60 requests an hour per IP — a classroom behind one address runs out), it reads
+the version from `pyproject.toml` on the `main` branch instead, once. Offline, it stays silent.
+`T2N_UPDATE_CHECK=0` turns it off completely (output is then byte-identical to a build without
+it).
+
+To update, tell your AI agent "幫我更新轉檔工具" / "update the converter": [`AGENTS.md` § Updating](AGENTS.md#updating)
+tells it to pull, reinstall the dependencies and summarise the `CHANGELOG.md` entries since your
+version. By hand, with the venv active: `git pull --ff-only`, then `pip install -r requirements.txt`,
+then read `CHANGELOG.md`. Downloaded the ZIP instead of cloning? There is nothing to pull:
+your agent unpacks the new version into a fresh folder and moves your `books/`, `output/`,
+`corpus/`, `cache/` and `.env` over (same section of `AGENTS.md`) — or switches you to a
+`git clone` so later updates are one command. What a version number promises: [`docs/versioning.md`](docs/versioning.md).
 
 ## Cost
 

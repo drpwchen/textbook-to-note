@@ -24,6 +24,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import sys
 import time
 from pathlib import Path
@@ -953,9 +954,26 @@ def resplit_book(src: Path, out_root: Path, idx: PdfIndex, config: dict, pdf_map
     return res
 
 
+def is_junction(p: Path) -> bool:
+    """True for a Windows junction (mount-point reparse point). `Path.is_junction` exists from
+    Python 3.12; on 3.10/3.11 the reparse tag of `os.lstat` answers the same question (the
+    attribute only exists on Windows, so anywhere else this is False)."""
+    fn = getattr(p, "is_junction", None)
+    if fn is not None:
+        return fn()
+    return _lstat_is_junction(p)
+
+
+def _lstat_is_junction(p) -> bool:
+    try:
+        tag = getattr(os.lstat(p), "st_reparse_tag", None)
+    except OSError:
+        return False
+    return tag is not None and tag == getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", None)
+
+
 def _is_dir_link(p: Path) -> bool:
-    is_junction = getattr(p, "is_junction", None)  # Python 3.12+
-    return p.is_symlink() or bool(is_junction and is_junction())
+    return p.is_symlink() or is_junction(p)
 
 
 def carry_unowned_dirs(old: Path, new: Path) -> list[str]:

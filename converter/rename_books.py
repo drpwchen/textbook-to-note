@@ -9,11 +9,18 @@ chapter-split PDFs, and anything listed in T2N_CONFIG_DIR/rename_skip.json
 Optional one-off corrections (e.g. a copyright page that misleads the year heuristic)
 can be supplied via T2N_CONFIG_DIR/rename_fixes.json: {"old_filename.pdf": "new_filename.pdf"}.
 """
+
+import sys
+if sys.version_info < (3, 10):  # before anything that needs 3.10 is evaluated
+    sys.stderr.write("textbook-to-note needs Python 3.10 or newer (this is %d.%d.%d)\n"
+                     % sys.version_info[:3])
+    sys.exit(2)
+
 import json
 import os
 import re
 import sys
-import fitz
+import pymupdf as fitz
 from pathlib import Path
 
 # Windows console (e.g. a Traditional Chinese cp950 locale) defaults stdout to the

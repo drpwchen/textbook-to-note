@@ -1,5 +1,7 @@
 # Core converter dependencies
-pymupdf>=1.23        # imported as `fitz` — PDF text/image/bookmark extraction
+pymupdf>=1.25,<3     # imported as `pymupdf` — PDF text/image/bookmark extraction. Floor: the test
+                     # suite passes from 1.25.0 (1.24.x fails one run-in-glossary check); ceiling:
+                     # a 3.x may drop the API this code uses
 pdfplumber>=0.10      # table extraction from PDF pages
 Pillow>=10.0          # image mode conversion / inversion (scan_fix_negatives.py)
 numpy>=1.24           # image histogram checks (scan_fix_negatives.py)

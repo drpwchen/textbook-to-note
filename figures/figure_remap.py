@@ -59,7 +59,15 @@ CLI:
 """
 from __future__ import annotations
 
+import sys
+if sys.version_info < (3, 10):  # before anything that needs 3.10 is evaluated
+    sys.stderr.write("textbook-to-note needs Python 3.10 or newer (this is %d.%d.%d)\n"
+                     % sys.version_info[:3])
+    sys.exit(2)
+
+
 import argparse
+import contextlib
 import json
 import re
 import sys
@@ -421,11 +429,15 @@ def main():
                     help="output filename template; {fig_id} is replaced")
 
     args = ap.parse_args()
+    # stdout carries the contract (JSON / JSONL) and nothing else: whatever a library prints
+    # while extracting (PyMuPDF's find_tables() prints "Consider using the pymupdf_layout
+    # package…") goes to stderr.
     if args.cmd == "extract":
-        result = extract(book=args.book, fig_id=args.fig_id, caption=args.caption,
-                         out=args.out, pdf=args.pdf, page=args.page,
-                         existing=args.existing, strict=args.strict,
-                         source=args.source)
+        with contextlib.redirect_stdout(sys.stderr):
+            result = extract(book=args.book, fig_id=args.fig_id, caption=args.caption,
+                             out=args.out, pdf=args.pdf, page=args.page,
+                             existing=args.existing, strict=args.strict,
+                             source=args.source)
         print(json.dumps(result, indent=2, ensure_ascii=False))
         sys.exit({"pass": 0, "fail": 1, "escalate": 2}[result["status"]])
 
@@ -435,10 +447,11 @@ def main():
                         for fid in args.fig_ids.split(",")}
         else:
             name_map = None
-        results = extract_page_scanned(
-            book=args.book, pdf=args.pdf, page=args.page,
-            out_dir=args.out_dir, fig_id_to_name=name_map,
-        )
+        with contextlib.redirect_stdout(sys.stderr):
+            results = extract_page_scanned(
+                book=args.book, pdf=args.pdf, page=args.page,
+                out_dir=args.out_dir, fig_id_to_name=name_map,
+            )
         # JSONL — one line per fig_id
         for r in results:
             print(json.dumps(r, ensure_ascii=False))
@@ -447,4 +460,9 @@ def main():
 
 
 if __name__ == "__main__":
+    # A console that cannot encode a marker like \u2713 (cp950, cp1252, redirected output) gets
+    # "?" instead of a crash; on a UTF-8 stdout nothing changes.
+    for _stream in (sys.stdout, sys.stderr):
+        if getattr(_stream, "errors", None) == "strict" and hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(errors="replace")
     main()
