@@ -1,6 +1,6 @@
 # column-sort-offcentre-gutter
 
-Tier 1 — drafted 2026-12-09, awaiting the maintainer's line-by-line approval.
+Tier 1 — drafted 2026-12-09, approved by the maintainer 2026-12-09, shipped in 0.9.0.
 
 ## Why
 

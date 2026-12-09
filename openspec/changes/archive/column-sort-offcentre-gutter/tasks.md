@@ -18,6 +18,6 @@
 ## Ship
 
 - [x] `CHANGELOG.md` entry under [Unreleased]
-- [ ] Maintainer approval of this delta spec
-- [ ] Version bump + tag (maintainer)
-- [ ] Archive: fold delta into `openspec/specs/`, move this directory to `changes/archive/`
+- [x] Maintainer approval of this delta spec (Paul, 2026-12-09)
+- [x] Version bump + tag (v0.9.0)
+- [x] Archive: fold delta into `openspec/specs/`, move this directory to `changes/archive/`
