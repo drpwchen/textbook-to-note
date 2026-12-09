@@ -755,6 +755,9 @@ def update_index_md():
 
 
 def main():
+    # One line at the very end of the output when a newer release exists (T2N_UPDATE_CHECK=0: off).
+    from shared import update_check
+    update_check.register()
     parser = argparse.ArgumentParser(description="Post-conversion: verify, keep the corpus in step, "
                                                  "hand it to ask-your-library")
     parser.add_argument("--verify", action="store_true", help="Only verify conversion quality")

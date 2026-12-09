@@ -8,6 +8,21 @@ failure mode found by measuring real books, with a deliberate fix and a kill-swi
 The format is based on [Keep a Changelog](https://keepachangelog.com/); this project uses
 loose semantic versioning.
 
+## [Unreleased] — The converter tells you when a new version is out
+
+### Added
+- **A run ends with one line when a newer release is on GitHub.** People install with
+  `git clone` and never look at GitHub again, so fixes did not reach them. `convert.py` and
+  `post_convert.py` now print, as the last line of their output,
+  `textbook-to-note 有新版 X（你現在是 Y），對 AI 說『幫我更新轉檔工具』` when GitHub's latest release
+  is newer than the installed `pyproject.toml` version. The check is code
+  (`shared/update_check.py`), not an instruction to an agent: at most one unauthenticated
+  request a day to the public releases API (cached in `~/.cache/textbook-to-note/`), 3 s
+  timeout, a fixed User-Agent and nothing else sent; offline, rate-limited or any error →
+  silent. `T2N_UPDATE_CHECK=0` turns it off and the output is then byte-identical to 0.9.0.
+  `AGENTS.md` § Updating tells an agent how to update (pull, reinstall dependencies, summarise
+  this changelog since the installed version). Spec: `openspec/changes/update-check/`.
+
 ## [0.9.0] — 2026-12-09 — Chapter files start at their heading line; off-centre two-column pages no longer interleave; batches end with a reading-order triage
 
 ### Added

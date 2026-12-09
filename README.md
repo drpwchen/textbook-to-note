@@ -156,6 +156,20 @@ shared/       env-driven configuration (config.py)
 - Optional, for scanned books (OCR ladder) and semantic search: an NVIDIA GPU or Apple Silicon + [Surya OCR](https://github.com/VikParuchuri/surya), [ollama](https://ollama.com) with a small vision model and `qwen3-embedding:0.6b` for embeddings — all local, nothing leaves your machine. Figure extraction and its QC gate need none of this (pure computation since 0.7.1). See the hardware-tier table in [`docs/ocr-ladder.md`](docs/ocr-ladder.md).
 - Tested on Windows 11 and macOS; Windows-specific gotchas are handled in code (cp950 subprocess decoding, atomic-ish path ops)
 
+## Updating
+
+The converter tells you itself: at the end of a run it prints one line when a newer release is
+on GitHub — `textbook-to-note 有新版 X（你現在是 Y），對 AI 說『幫我更新轉檔工具』`. The check is
+plain Python in the tool (`shared/update_check.py`): at most once a day (the time is cached in
+`~/.cache/textbook-to-note/`), one unauthenticated request to GitHub's public releases API with a
+3-second timeout, nothing about you or your books sent, no GitHub account needed. Offline or
+rate-limited, it stays silent. `T2N_UPDATE_CHECK=0` turns it off completely (output is then
+byte-identical to a build without it).
+
+To update, tell your AI agent "幫我更新轉檔工具" / "update the converter": [`AGENTS.md` § Updating](AGENTS.md#updating)
+tells it to pull, reinstall the dependencies and summarise the `CHANGELOG.md` entries since your
+version. By hand: `git pull --ff-only && pip install -r requirements.txt`, then read `CHANGELOG.md`.
+
 ## Cost
 
 The converter is free and runs locally; it spends no LLM tokens. The only money is the note-writing step (stage 4), which runs inside whatever AI coding agent you already use (for example a Claude Code subscription) and is metered by that agent, not by this repo. OCR and semantic search use local models, so they cost electricity and disk, not API fees.

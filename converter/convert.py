@@ -3093,6 +3093,9 @@ def write_batch_manifest(entries: list) -> dict | None:
 
 # === CLI ===
 def main():
+    # One line at the very end of the output when a newer release exists (T2N_UPDATE_CHECK=0: off).
+    from shared import update_check
+    update_check.register()
     parser = argparse.ArgumentParser(description="Convert PDF/EPUB textbooks to searchable markdown")
     parser.add_argument("pdf_path", nargs="?", help="Path to a single PDF/EPUB to convert")
     parser.add_argument("output_path", nargs="?", help="Output markdown path (or folder, for epub)")

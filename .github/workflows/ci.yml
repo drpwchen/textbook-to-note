@@ -27,6 +27,8 @@ jobs:
       - name: Run converter test scripts
         shell: bash
         working-directory: converter
+        env:
+          T2N_UPDATE_CHECK: "0"   # no GitHub calls from other tests; test_update_check sets its own
         run: |
           python test_review_queue.py
           python test_table_fixes.py
@@ -42,6 +44,7 @@ jobs:
           python test_split_at_heading.py
           python test_column_gutter_check.py
           python test_reading_order_check.py
+          python test_update_check.py
       - name: Run figures contract tests
         shell: bash
         working-directory: figures
