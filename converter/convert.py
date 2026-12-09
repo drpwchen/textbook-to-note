@@ -2909,6 +2909,7 @@ def batch_dir_convert(root_dir: Path, force: bool = False, force_surya: bool = F
     converted = 0
     surya_failed = []  # books that needed OCR but could not get it — reported, exit 1
     errors = []
+    run_entries = []   # one triage entry per book converted in this run (write_batch_manifest)
 
     for idx, (pdf, rel) in enumerate(all_pdfs):
         # Determine output folder name from PDF filename
@@ -2970,6 +2971,7 @@ def batch_dir_convert(root_dir: Path, force: bool = False, force_surya: bool = F
                 total_pages_done += stats["pages"]
 
                 # Try chapter split on Surya output — numbered-heading pattern often survives OCR
+                chapters = None
                 try:
                     content = full_text_path.read_text(encoding='utf-8')
                     clear_stale_split_files(out_dir)
@@ -2978,6 +2980,8 @@ def batch_dir_convert(root_dir: Path, force: bool = False, force_surya: bool = F
                         print(f"    chapters detected: {len(chapters)}", flush=True)
                 except Exception as se:
                     print(f"    [warn] chapter split on Surya output failed: {se}", flush=True)
+                run_entries.append(_triage_entry(folder_name, pdf, stats, chapters,
+                                                 [f"routed through Surya OCR ({ocr_reason})"]))
             except Exception as e:
                 err_msg = f"{rel}: surya OCR failed: {e}"
                 errors.append(err_msg)
@@ -3002,8 +3006,9 @@ def batch_dir_convert(root_dir: Path, force: bool = False, force_surya: bool = F
                 # Chapter split (prefer PDF bookmarks, fallback to pattern detection)
                 content = full_text_path.read_text(encoding='utf-8')
                 clear_stale_split_files(out_dir)
-                split_into_chapters(content, out_dir, stats["pages"], pdf_path=str(pdf))
+                chapters = split_into_chapters(content, out_dir, stats["pages"], pdf_path=str(pdf))
                 # The source PDF is never written: detected chapters stay in the md output only.
+                run_entries.append(_triage_entry(folder_name, pdf, stats, chapters))
 
                 rj = f", {stats['rejected_tables']} pseudo-table rejected" if stats.get("rejected_tables") else ""
                 dl = f", {stats['docling_tables']} docling" if stats.get("docling_tables") else ""
@@ -3042,7 +3047,48 @@ def batch_dir_convert(root_dir: Path, force: bool = False, force_surya: bool = F
     if surya_failed:
         print(f"\n[FAIL] {len(surya_failed)} book(s) need Surya OCR and were NOT converted "
               f"(not marked completed; rerun after fixing): {surya_unavailable_reason()}")
-    return {"converted": converted, "errors": errors, "surya_failed": surya_failed}
+    triage = write_batch_manifest(run_entries)
+    return {"converted": converted, "errors": errors, "surya_failed": surya_failed,
+            "triage": triage}
+
+
+# === End-of-run triage (0.9.0) ===
+# A batch used to end with a log too long to read; triage_report.py could name the books that need
+# a human, but only from a manifest nothing wrote any more. --batch-dir now appends one entry per
+# book converted in the run to OUTPUT_BASE/batch_manifest.json and triages exactly those books
+# (BLOCKED / REVIEW / ODD / OK, incl. the reading-order measurement) into batch_triage.json.
+# Report only: no md output changes and the exit code is unchanged. T2N_BATCH_TRIAGE=0 skips the
+# triage step (the manifest is still written).
+BATCH_MANIFEST = "batch_manifest.json"
+BATCH_TRIAGE = "batch_triage.json"
+_TRIAGE_KEYS = ("pages", "tables", "content_loss_tables", "flag_rate", "review_queue")
+
+
+def _triage_entry(book: str, pdf: Path, stats: dict, chapters, extra_warnings=()) -> dict:
+    e = {"book": book, "pdf": str(pdf), "chapters": len(chapters or [])}
+    e.update({k: stats[k] for k in _TRIAGE_KEYS if k in stats})
+    e["warnings"] = list(stats.get("warnings", [])) + list(extra_warnings)
+    return e
+
+
+def write_batch_manifest(entries: list) -> dict | None:
+    """Append this run's entries to the manifest and triage them; returns the buckets (or None)."""
+    if not entries:
+        return None
+    path = OUTPUT_BASE / BATCH_MANIFEST
+    try:
+        old = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+    except (OSError, ValueError):
+        old = []
+    path.write_text(json.dumps(old + entries, ensure_ascii=False, indent=1), encoding="utf-8")
+    if os.environ.get("T2N_BATCH_TRIAGE", "1") == "0":
+        return None
+    try:
+        import triage_report
+    except ImportError:
+        from . import triage_report
+    print(f"\n=== Triage of the {len(entries)} book(s) converted in this run ===")
+    return triage_report.report(entries, OUTPUT_BASE, OUTPUT_BASE / BATCH_TRIAGE)
 
 
 # === CLI ===

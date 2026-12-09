@@ -8,7 +8,29 @@ failure mode found by measuring real books, with a deliberate fix and a kill-swi
 The format is based on [Keep a Changelog](https://keepachangelog.com/); this project uses
 loose semantic versioning.
 
-## [0.9.0] — 2026-12-09 — Chapter files start at their heading line; off-centre two-column pages no longer interleave
+## [0.9.0] — 2026-12-09 — Chapter files start at their heading line; off-centre two-column pages no longer interleave; batches end with a reading-order triage
+
+### Added
+- **A batch ends with a triage, and the triage checks reading order.** Every existing check —
+  OCR verdicts, table QC, the split validator, `chapter_check.py`, the index audit — looks at
+  characters, tables, pages or chapters. A page whose two columns come out interleaved line by
+  line passes all of them; the BMJ defect below was found by a person reading the output.
+  `converter/reading_order_check.py` measures it from the PDF's own geometry: on each two-column
+  text-layer page (measured gutter) it finds the column lines in that page's `full_text.md`
+  section and counts how often consecutive ones switch sides; above 0.30 the page is
+  interleaved. `triage_report.py` runs it for every entry that names its PDF, and one
+  interleaved page makes the book `REVIEW` with the pages listed (`--no-reading-order` skips
+  it). `triage_report.py` also had nothing feeding it: `--batch-dir` now appends one entry per
+  converted book to `OUTPUT_DIR/batch_manifest.json` and writes the triage of that run's books
+  to `OUTPUT_DIR/batch_triage.json` (`T2N_BATCH_TRIAGE=0` skips the triage). Report only:
+  converted markdown and exit codes are unchanged.
+
+  Measured: the BMJ paper converted without the gutter check has 16 of 17 measured pages
+  interleaved, with it 0. On the author's corpus (225 books with a measurable page, 51,967
+  pages) 24 books have at least one interleaved page — mostly books converted before the
+  current column sort whose stored text still alternates columns, which a re-conversion fixes;
+  75 pages (tables, boxed layouts) still read interleaved with today's converter. Spec:
+  `openspec/changes/archive/batch-triage-reading-order/`.
 
 ### Changed
 - **`--resplit` / `split_by_bookmarks` cuts a chapter at its heading line.** A bookmark used to

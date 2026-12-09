@@ -9,12 +9,18 @@ the books that need individual handling, with the reason and the evidence.
 Tiers:
   BLOCKED   the markdown is unusable as a source (near-empty output, table pass never ran)
   REVIEW    usable but a specific claim in it can be wrong (data loss inside tables, high flag
-            rate, dosage/threshold values flagged) -- cite from it only after checking the PDF
+            rate, dosage/threshold values flagged, two-column pages read interleaved) -- cite
+            from it only after checking the PDF
   ODD       structurally strange but probably fine (chapter split way off, table count collapsed)
   OK        nothing tripped
 
+Reading order (0.9.0): when an entry carries `pdf` and the book folder has a `full_text.md`,
+`reading_order_check.check_book()` measures its two-column pages against the PDF; at least
+`READING_ORDER_PAGES` interleaved pages make the book REVIEW. `--batch-dir` writes the manifest
+and runs this triage itself at the end of a run (`T2N_BATCH_TRIAGE=0` turns that off).
+
 Usage:
-  python triage_report.py MANIFEST.json [--corpus DIR] [--json OUT.json]
+  python triage_report.py MANIFEST.json [--corpus DIR] [--json OUT.json] [--no-reading-order]
 """
 import argparse
 import json
@@ -22,6 +28,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # repo root -> shared.config
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # reading_order_check
 from shared.config import OUTPUT_DIR  # noqa: E402
 
 # Thresholds are CALIBRATED AGAINST A REFERENCE CORPUS, not picked from intuition. Measured over
@@ -40,9 +47,25 @@ FLAG_RATE = 0.70                # p90 = 0.67
 DOSAGE_TABLES = 10              # p90 = 6; clinical dose values, so kept tighter than the others
 CHAPTERS_PER_PAGE = 0.50        # p90 = 0.47
 TABLE_COLLAPSE = 0.50           # kept <50% of the previous run's table count
+READING_ORDER_PAGES = 1         # interleaved two-column pages (reading_order_check) that make REVIEW
 
 
-def triage(stats: dict, corpus: Path) -> tuple[str, list[str]]:
+def reading_order(stats: dict, corpus: Path) -> dict | None:
+    """reading_order_check result for this entry, or None when it cannot be measured (no
+    `pdf`, no `full_text.md`, or the PDF is gone). An entry may carry it precomputed."""
+    if "reading_order" in stats:
+        return stats["reading_order"]
+    pdf, ft = stats.get("pdf"), corpus / stats["book"] / "full_text.md"
+    if not pdf or not Path(pdf).exists() or not ft.exists():
+        return None
+    import reading_order_check
+    try:
+        return reading_order_check.check_book(pdf, ft)
+    except Exception as e:  # a report must not die on one unreadable PDF
+        return {"verdict": "error", "error": repr(e), "interleaved_pages": [], "pages_measured": 0}
+
+
+def triage(stats: dict, corpus: Path, check_order: bool = True) -> tuple[str, list[str]]:
     book = stats["book"]
     pages = max(stats.get("pages") or 0, 1)
     reasons = []
@@ -78,6 +101,12 @@ def triage(stats: dict, corpus: Path) -> tuple[str, list[str]]:
     if stats.get("chapters", 0) / pages > CHAPTERS_PER_PAGE:
         tier = tier if tier in ("BLOCKED", "REVIEW") else "ODD"
         reasons.append(f"split into {stats['chapters']} chapters / {pages} pages (chapter splitter may be catching sub-headings)")
+    ro = reading_order(stats, corpus) if check_order else None
+    if ro and len(ro.get("interleaved_pages", [])) >= READING_ORDER_PAGES:
+        bad = ro["interleaved_pages"]
+        tier = "BLOCKED" if tier == "BLOCKED" else "REVIEW"
+        reasons.append(f"{len(bad)} of {ro['pages_measured']} two-column pages read interleaved "
+                       f"(pages {', '.join(str(p) for p, _ in bad[:10])}{' ...' if len(bad) > 10 else ''})")
     before = (stats.get("before") or {}).get("tables") or 0
     if before >= 50 and tables < before * TABLE_COLLAPSE:
         tier = tier if tier in ("BLOCKED", "REVIEW") else "ODD"
@@ -85,21 +114,14 @@ def triage(stats: dict, corpus: Path) -> tuple[str, list[str]]:
     return tier, reasons
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("manifest")
-    ap.add_argument("--corpus", default=str(OUTPUT_DIR))
-    ap.add_argument("--json", help="also write the triage as JSON here")
-    args = ap.parse_args()
-
-    corpus = Path(args.corpus)
-    manifest = json.loads(Path(args.manifest).read_text(encoding="utf-8"))
+def report(manifest: list, corpus: Path, json_out=None, check_order: bool = True) -> dict:
+    """Triage `manifest` entries, print the buckets, optionally write them as JSON; returns them."""
     # A manifest APPENDS one entry per conversion, so a book re-run after a fix appears twice and
     # the stale entry would be triaged alongside the fixed one. Last entry wins.
     manifest = list({s["book"]: s for s in manifest}.values())
     buckets = {"BLOCKED": [], "REVIEW": [], "ODD": [], "OK": []}
     for stats in manifest:
-        tier, reasons = triage(stats, corpus)
+        tier, reasons = triage(stats, corpus, check_order)
         buckets[tier].append((stats["book"], reasons))
 
     total = sum(len(v) for v in buckets.values())
@@ -116,11 +138,24 @@ def main() -> int:
             for r in reasons:
                 print(f"      - {r}")
         print()
-    if args.json:
-        Path(args.json).write_text(json.dumps(
+    if json_out:
+        Path(json_out).write_text(json.dumps(
             {t: [{"book": b, "reasons": r} for b, r in v] for t, v in buckets.items()},
             ensure_ascii=False, indent=1), encoding="utf-8")
-        print(f"JSON -> {args.json}")
+        print(f"JSON -> {json_out}")
+    return buckets
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("manifest")
+    ap.add_argument("--corpus", default=str(OUTPUT_DIR))
+    ap.add_argument("--json", help="also write the triage as JSON here")
+    ap.add_argument("--no-reading-order", action="store_true",
+                    help="skip the reading-order measurement (it opens every book's PDF)")
+    args = ap.parse_args()
+    manifest = json.loads(Path(args.manifest).read_text(encoding="utf-8"))
+    report(manifest, Path(args.corpus), args.json, check_order=not args.no_reading_order)
     return 0
 
 
