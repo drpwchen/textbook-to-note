@@ -60,7 +60,9 @@ loose semantic versioning.
     `T2N_COLUMN_SORT=0` text. With the check off, all 5,283 pages are identical to 0.8.3.
   - **Author's textbook library:** 792 books, up to 25 sampled pages each. 118 of 16,418
     sampled pages change, mostly multi-column reference lists, row-laid tables and figure
-    pages, which the centre split had scrambled. None of the pages read got worse.
+    pages, which the centre split had scrambled. About 20 of the 118 (12 books) were read
+    in full, plus the 3 pages where a column-switch metric did not improve; none got worse.
+    The other ~95 were checked by the metric only.
 
   `T2N_COLUMN_GUTTER_CHECK=0` restores the old output. Spec:
   `openspec/changes/column-sort-offcentre-gutter/`.
