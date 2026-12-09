@@ -9,26 +9,37 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.10", "3.12"]
     runs-on: ${{ matrix.os }}
     env:
-      # test scripts print unicode markers (→, ✓); Windows runners default to cp1252
+      # The test harnesses print unicode markers (→, ✓) and Windows runners default to cp1252.
+      # The CLIs themselves do not need this — the windows-cp1252 job below runs them without it.
       PYTHONUTF8: "1"
+      T2N_UPDATE_CHECK: "0"   # no GitHub calls from the tests; test_update_check.py sets its own
+      # figures/test_contract.py's real-PDF cases: Fig 1.6 on PDF page 9 of the bundled sample
+      T2N_TEST_PDF: ${{ github.workspace }}/examples/sample/OpenStax_Anatomy-and-Physiology-Ch1_1e_2013.pdf
+      T2N_TEST_FIG_ID: "1.6"
+      T2N_TEST_PAGE: "9"
+      T2N_TEST_BOOK: sample
     steps:
       - uses: actions/checkout@v4
+      # a Python 3.9 next to the tested one, only to prove the CLIs refuse it readably
+      - uses: actions/setup-python@v5
+        id: py39
+        if: matrix.os == 'ubuntu-latest'
+        with:
+          python-version: "3.9"
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python }}
       - name: Install dependencies
-        run: pip install -r requirements.txt
-      # test_docling_tables.py is excluded here: it needs a full Docling
-      # install (heavyweight, model downloads). Run it locally before
-      # touching table-extraction code.
+        run: python -m pip install -r requirements.txt
       - name: Run converter test scripts
         shell: bash
         working-directory: converter
         env:
-          T2N_UPDATE_CHECK: "0"   # no GitHub calls from other tests; test_update_check sets its own
+          T2N_TEST_OLD_PYTHON: ${{ steps.py39.outputs.python-path }}
         run: |
           python test_review_queue.py
           python test_table_fixes.py
@@ -44,6 +55,11 @@ jobs:
           python test_split_at_heading.py
           python test_column_gutter_check.py
           python test_reading_order_check.py
+          python test_clear_stale_chapters.py
+          python test_source_pdf_readonly.py
+          python test_split_same_page.py
+          python test_docling_tables.py
+          python test_release_hardening.py
           python test_update_check.py
       - name: Run figures contract tests
         shell: bash
@@ -54,6 +70,74 @@ jobs:
         shell: bash
         working-directory: citations
         run: python test_chapter_refs.py
+
+  # examples/quickstart.md steps 1-3 from a fresh checkout, as written: step 1's venv for the
+  # OS, then the bash blocks of steps 2-3 extracted from the page itself, so the page and this
+  # job cannot drift apart. The expected lines are the ones the page quotes.
+  quickstart:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      T2N_UPDATE_CHECK: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: Quickstart steps 1-3
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            py --version
+            py -m venv .venv
+            source .venv/Scripts/activate
+          else
+            python3 --version
+            python3 -m venv .venv
+            source .venv/bin/activate
+          fi
+          pip install -r requirements.txt
+          awk '/^## 2 ·/{on=1} /^## 4 ·/{on=0} on && /^```bash/{inb=1; next} inb && /^```/{inb=0; next} on && inb' \
+            examples/quickstart.md | tr -d '\r' > "$RUNNER_TEMP/quickstart.sh"
+          cat "$RUNNER_TEMP/quickstart.sh"
+          bash -e "$RUNNER_TEMP/quickstart.sh" 2>&1 | tee "$RUNNER_TEMP/quickstart.log"
+          grep -F "33p, 5t, 39f, 3 pseudo-table rejected" "$RUNNER_TEMP/quickstart.log"
+          grep -F "config valid 10 files" "$RUNNER_TEMP/quickstart.log"
+          grep -F "1/1 books pass" "$RUNNER_TEMP/quickstart.log"
+
+  # Default Windows, not UTF-8 mode: stdout is cp1252 (as on a Western-European Windows with
+  # output redirected). The CLIs must print "?" for what cp1252 cannot encode, not crash.
+  windows-cp1252:
+    runs-on: windows-latest
+    env:
+      T2N_UPDATE_CHECK: "0"
+      PYTHONIOENCODING: cp1252
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Quickstart CLI steps and post_convert under cp1252
+        shell: bash
+        run: |
+          py -m venv .venv
+          source .venv/Scripts/activate
+          python -c "import sys; print(sys.stdout.encoding, 'utf8_mode', sys.flags.utf8_mode)"
+          pip install -r requirements.txt
+          awk '/^## 2 ·/{on=1} /^## 4 ·/{on=0} on && /^```bash/{inb=1; next} inb && /^```/{inb=0; next} on && inb' \
+            examples/quickstart.md | tr -d '\r' > "$RUNNER_TEMP/quickstart.sh"
+          bash -e "$RUNNER_TEMP/quickstart.sh" 2>&1 | tee "$RUNNER_TEMP/quickstart.log"
+          grep -F "1/1 books pass" "$RUNNER_TEMP/quickstart.log"
+          python converter/post_convert.py --verify
+          # the second --resplit-only finds nothing to do and prints "✓ nothing to resplit"
+          mkdir -p "$RUNNER_TEMP/corpus2"
+          cp examples/sample/_split_config.json "$RUNNER_TEMP/corpus2/"
+          python converter/post_convert.py --resplit-only --corpus "$RUNNER_TEMP/corpus2"
+          python converter/post_convert.py --resplit-only --corpus "$RUNNER_TEMP/corpus2" | tee "$RUNNER_TEMP/second.log"
+          grep -F "? nothing to resplit" "$RUNNER_TEMP/second.log"
 
   secret-scan:
     runs-on: ubuntu-latest
