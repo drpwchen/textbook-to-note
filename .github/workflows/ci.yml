@@ -25,11 +25,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # a Python 3.9 next to the tested one, only to prove the CLIs refuse it readably
-      - uses: actions/setup-python@v5
+      # (setup-python has no 3.9 for current Ubuntu images; uv still ships it)
+      - uses: astral-sh/setup-uv@v6
+        if: matrix.os == 'ubuntu-latest'
+      - name: Install Python 3.9 (uv)
         id: py39
         if: matrix.os == 'ubuntu-latest'
-        with:
-          python-version: "3.9"
+        shell: bash
+        run: |
+          uv python install 3.9
+          echo "python-path=$(uv python find 3.9)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
