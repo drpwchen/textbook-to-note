@@ -12,6 +12,13 @@ override fixes that book. Three independent ground-truth signals:
 Any signal red-flagging → red verdict + diagnostic_dump showing 3 missed
 pages so a human can read the format and write the per-book fix.
 """
+
+import sys
+if sys.version_info < (3, 10):  # before anything that needs 3.10 is evaluated
+    sys.stderr.write("textbook-to-note needs Python 3.10 or newer (this is %d.%d.%d)\n"
+                     % sys.version_info[:3])
+    sys.exit(2)
+
 import re
 import sys
 from collections import Counter
@@ -98,7 +105,7 @@ def pdf_audit(pdf_path: str) -> dict:
     Discrepancy between these counts and parser output → parser bug.
     """
     try:
-        import fitz
+        import pymupdf as fitz
     except ImportError:
         return {"_error": "fitz not available"}
     try:
@@ -435,6 +442,11 @@ def diagnostic_dump(metrics: dict, pdf_audit_result: dict | None,
 
 
 if __name__ == "__main__":
+    # A console that cannot encode a marker like \u2713 (cp950, cp1252, redirected output) gets
+    # "?" instead of a crash; on a UTF-8 stdout nothing changes.
+    for _stream in (sys.stdout, sys.stderr):
+        if getattr(_stream, "errors", None) == "strict" and hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(errors="replace")
     import sys
     import json
     if len(sys.argv) < 3:

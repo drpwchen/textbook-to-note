@@ -32,6 +32,13 @@ The OCR/indexer hooks are all optional integrations: if unset (or the path
 doesn't exist), the scripts skip that step rather than failing.
 """
 
+import sys
+if sys.version_info < (3, 10):  # before anything that needs 3.10 is evaluated
+    sys.stderr.write("textbook-to-note needs Python 3.10 or newer (this is %d.%d.%d)\n"
+                     % sys.version_info[:3])
+    sys.exit(2)
+
+
 import os
 from pathlib import Path
 
@@ -68,6 +75,11 @@ FIGURE_REGISTRY_SCRIPT = Path(os.environ["FIGURE_REGISTRY_SCRIPT"]) if os.enviro
 SKIP_FOLDERS = set(f for f in os.environ.get("CONVERTER_SKIP_FOLDERS", "").split(",") if f)
 
 if __name__ == "__main__":
+    # A console that cannot encode a marker like \u2713 (cp950, cp1252, redirected output) gets
+    # "?" instead of a crash; on a UTF-8 stdout nothing changes.
+    for _stream in (sys.stdout, sys.stderr):
+        if getattr(_stream, "errors", None) == "strict" and hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(errors="replace")
     for name in ("REPO_ROOT", "BOOKS_DIR", "OUTPUT_DIR", "CORPUS_DIR", "PDF_ROOTS", "CONFIG_DIR", "SURYA_VENV_PY", "SURYA_ADAPTER",
                  "VAULT_SEARCH_DIR", "VAULT_SEARCH_PY", "INDEXER_SCRIPT", "FIGURE_REGISTRY_SCRIPT", "SKIP_FOLDERS"):
         print(f"{name} = {globals()[name]}")

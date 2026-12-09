@@ -5,23 +5,94 @@ release has been **table fidelity** — a textbook's tables are where its denses
 data lives, and also where PDF extraction fails most silently. Each entry below is a distinct
 failure mode found by measuring real books, with a deliberate fix and a kill-switch.
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/); this project uses
-loose semantic versioning.
+The format is based on [Keep a Changelog](https://keepachangelog.com/). Up to 0.9.x this
+project used loose semantic versioning; from 1.0.0 it follows Semantic Versioning strictly —
+what is covered, and why a change to default output is a minor version, is in
+[`docs/versioning.md`](docs/versioning.md).
 
-## [Unreleased] — The converter tells you when a new version is out
+## [Unreleased] — The converter tells you when a new version is out; installs and runs on macOS, Linux and Windows from a fresh clone
 
 ### Added
 - **A run ends with one line when a newer release is on GitHub.** People install with
   `git clone` and never look at GitHub again, so fixes did not reach them. `convert.py` and
   `post_convert.py` now print, as the last line of their output,
-  `textbook-to-note 有新版 X（你現在是 Y），對 AI 說『幫我更新轉檔工具』` when GitHub's latest release
-  is newer than the installed `pyproject.toml` version. The check is code
-  (`shared/update_check.py`), not an instruction to an agent: at most one unauthenticated
-  request a day to the public releases API (cached in `~/.cache/textbook-to-note/`), 3 s
-  timeout, a fixed User-Agent and nothing else sent; offline, rate-limited or any error →
-  silent. `T2N_UPDATE_CHECK=0` turns it off and the output is then byte-identical to 0.9.0.
-  `AGENTS.md` § Updating tells an agent how to update (pull, reinstall dependencies, summarise
-  this changelog since the installed version). Spec: `openspec/changes/update-check/`.
+  `textbook-to-note 有新版 X（你現在是 Y），對 AI 說『幫我更新轉檔工具』 · New version X (you have Y): ask your AI agent to update textbook-to-note`
+  when GitHub's latest release is newer than the installed `pyproject.toml` version — one line,
+  Chinese and English. The check is code (`shared/update_check.py`), not an instruction to an
+  agent: at most one unauthenticated request a day to the public releases API (cached in
+  `~/.cache/textbook-to-note/`), 3 s timeout, a fixed User-Agent and nothing else sent. The API
+  allows 60 such requests an hour per IP, which a classroom behind one address exhausts: on
+  HTTP 403 / 429 the check reads `version = "…"` from `pyproject.toml` on `main`
+  (raw.githubusercontent.com) instead, once, same timeout and User-Agent. Offline or any other
+  error → silent. On by default (a user who does not know a release exists cannot opt in to
+  hearing about it); `T2N_UPDATE_CHECK=0` turns it off and the output is then byte-identical to
+  0.9.0. `AGENTS.md` § Updating tells an agent how to update (pull, reinstall dependencies,
+  summarise this changelog since the installed version). Specs:
+  `openspec/changes/archive/update-check/`, `openspec/changes/release-1-hardening/`.
+- **Every command line refuses Python 3.9 in one line.** The `python3` that Apple's
+  command-line tools install is 3.9; `pip install -r requirements.txt` succeeded on it and the
+  first `convert.py` run died with `TypeError: unsupported operand type(s) for |`. Every CLI the
+  docs mention now stops first with `textbook-to-note needs Python 3.10 or newer (this is 3.9.x)`
+  and exit code 2.
+- **`docs/versioning.md`:** what a 1.x version number promises — CLI flags of `convert.py`,
+  `post_convert.py`, `split_manifest.py`, `figure_remap.py`; the `T2N_*` switches and their
+  defaults; the `<!-- page N -->` / `<!-- REF: … -->` / `Source:` markers; `t2n-corpus/1` and
+  `_manifest.json` schema 1; the `extract` JSON — and what it does not (figure-stage QC
+  internals, the OCR ladder and table engines, log wording, `INDEXER_SCRIPT`).
+
+### Fixed
+- **`Figure 1.4 and Figure 1.5` no longer gets a marker inside a word.** The figure-reference
+  pattern took a trailing panel letter (`Figure 2.3a and b`) even when it was the first letter
+  of the next word, giving `Figure 1.4 and F <!-- REF: Figure 1.4 and F → see PDF page 5 -->igure 1.5`
+  (in the quickstart sample itself; a search for `Figure 1.5` missed the line). The same
+  happened after `,` (`Figure 1.4, w <!-- … -->hich`) and `to`. A panel letter is now taken only
+  when no letter follows it. **Existing corpora change on the next re-conversion** (not on
+  `--resplit`, which does not re-annotate): on the author's corpus 3,621 lines in 962 files of
+  167 of 291 books carry the broken pattern (2,015 of them outside `full_text.md`); by
+  connector `,` 2,830, `and` 819, `to` 69. A few of those are genuine panel letters printed
+  without a space (`Fig. 104.7,Aand B`), which now lose the letter from the reference instead.
+  A search index built from the corpus has to be rebuilt for re-converted books.
+- **No crash on a console that cannot print `✓`, `→` or `❌`.** On Windows without the UTF-8
+  option, with output redirected (how an AI agent's shell runs the tools), stdout is cp950 or
+  cp1252: `post_convert.py --resplit-only` crashed on its second run on `✓ nothing to resplit`,
+  the OCR path on `→`, the books.json path on `✓ ✗`, `figure_embed_lint.py` on `❌ ✅`. Every
+  CLI now prints `?` for a character its console cannot encode. On a UTF-8 console nothing
+  changes.
+- **`--batch-dir` finds `Book.PDF` on macOS and Linux.** Discovery used `rglob("*.pdf")`, which
+  is case-sensitive on POSIX, so an upper-case suffix was silently skipped. Suffixes now match
+  in any case (`.pdf`, `.epub`), and macOS `._*` AppleDouble files on external drives are
+  skipped. On Windows, and for lower-case files anywhere, the list and its order are unchanged.
+- **Junctions recognised on Python 3.10 / 3.11.** `Path.is_junction` only exists from 3.12, so
+  on Windows with 3.10 / 3.11 `post_convert.py` and `--resplit --force` took a figure junction
+  for a plain folder. They now read the reparse tag of `os.lstat` there.
+- **`figure_remap.py extract` prints only JSON on stdout.** PyMuPDF's `find_tables()` prints
+  `Consider using the pymupdf_layout package…` to stdout, in front of the JSON contract;
+  everything printed during extraction now goes to stderr.
+
+### Changed
+- **PyMuPDF is imported as `pymupdf`, and pinned to `>=1.25,<3`.** The `fitz` name is
+  deprecated (1.28 prints a warning about it, on stdout). The floor is the oldest release the
+  test suite passes on (1.24.x fails one run-in-glossary check; 1.24.3 is the first with the
+  `pymupdf` name at all); the ceiling keeps a future 3.x from arriving unannounced.
+- **Install instructions use a virtual environment created with `python3` (Windows: `py`).**
+  `examples/quickstart.md` (both languages), `AGENTS.md` Step 2 and the READMEs: the old first
+  command `python -m venv .venv` fails on macOS, which has `python3` but no `python`, a system-wide
+  `pip install` is refused by Homebrew's Python and current Debian/Ubuntu (PEP 668), and the
+  quickstart's `\`-continued commands failed when pasted into PowerShell. Step 1 now starts
+  with `python3 --version`, has separate macOS/Linux and Windows PowerShell blocks, and every
+  later command is one line that works in bash, zsh and PowerShell.
+- **CI runs on Windows, macOS and Linux with Python 3.10 and 3.12.** Added: the four test files
+  that were not in CI (`test_clear_stale_chapters`, `test_source_pdf_readonly`,
+  `test_split_same_page`, `test_docling_tables` — the last needs no Docling install),
+  `T2N_TEST_PDF` set to the bundled sample so `figures/test_contract.py`'s real-PDF cases run,
+  a `quickstart` job running steps 1–3 of `examples/quickstart.md` from a fresh checkout on all
+  three systems (the step 2–3 commands are extracted from the page, so page and job cannot
+  drift), and a `windows-cp1252` job that runs the same steps plus `post_convert.py --verify`
+  without UTF-8 mode. The README's "Tested on Windows 11 and macOS" is replaced by what CI runs;
+  there had been no macOS run.
+- **README feature lists** (both languages) describe the 0.9.0 additions: chapter files start at
+  their heading line, off-centre gutters are measured, batches end with a reading-order triage.
+  `README.zh-TW.md` gets the 更新 section the English README had.
 
 ## [0.9.0] — 2026-12-09 — Chapter files start at their heading line; off-centre two-column pages no longer interleave; batches end with a reading-order triage
 

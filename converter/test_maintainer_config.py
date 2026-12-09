@@ -76,9 +76,15 @@ def child_env(**kv):
     return e
 
 
+# Each answer is printed behind a "T2N:" tag and only tagged lines are read: a library may print
+# to stdout on import (PyMuPDF 1.28's "fitz API is deprecated" warning did).
 PROBE = ("import sys; sys.path[:0] = [{h!r}, {r!r}]; import convert, rename_books; "
-         "print(convert.BOOKS_JSON); print(convert.ALREADY_CONVERTED_FILE); "
-         "print(rename_books._SKIP_FILE)")
+         "print('T2N:' + str(convert.BOOKS_JSON)); print('T2N:' + str(convert.ALREADY_CONVERTED_FILE)); "
+         "print('T2N:' + str(rename_books._SKIP_FILE))")
+
+
+def probe_lines(stdout: str) -> list:
+    return [l[4:] for l in stdout.splitlines() if l.startswith("T2N:")]
 
 
 def test_config_dir():
@@ -90,13 +96,13 @@ def test_config_dir():
         code = PROBE.format(h=str(HERE), r=str(HERE.parent))
         out = subprocess.run([sys.executable, "-B", "-c", code], capture_output=True, text=True,
                              encoding="utf-8", env=child_env(BOOKS_DIR=str(books), T2N_CONFIG_DIR=str(cfg)))
-        lines = out.stdout.splitlines()
+        lines = probe_lines(out.stdout)
         check("config dir: books.json, already_converted.json, rename_skip.json read from T2N_CONFIG_DIR",
               lines == [str(cfg / "books.json"), str(cfg / "already_converted.json"), str(cfg / "rename_skip.json")],
               (lines, out.stderr[-300:]))
         out = subprocess.run([sys.executable, "-B", "-c", code], capture_output=True, text=True,
                              encoding="utf-8", env=child_env(BOOKS_DIR=str(books)))
-        lines = out.stdout.splitlines()
+        lines = probe_lines(out.stdout)
         check("config dir: unset → BOOKS_DIR (unchanged default)",
               lines == [str(books / "books.json"), str(books / "already_converted.json"), str(books / "rename_skip.json")],
               (lines, out.stderr[-300:]))

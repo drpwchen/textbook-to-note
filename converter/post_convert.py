@@ -43,6 +43,13 @@ Exit code: 1 (listing what failed) when a resplit, a figure link or the hand-off
 book fails validation.
 """
 
+import sys
+if sys.version_info < (3, 10):  # before anything that needs 3.10 is evaluated
+    sys.stderr.write("textbook-to-note needs Python 3.10 or newer (this is %d.%d.%d)\n"
+                     % sys.version_info[:3])
+    sys.exit(2)
+
+
 import argparse
 import json
 import os
@@ -346,8 +353,8 @@ def figure_dirs(book_dir: Path) -> list[Path]:
 
 
 def _is_link(p: Path) -> bool:
-    is_junction = getattr(p, "is_junction", None)  # Python 3.12+
-    return p.is_symlink() or bool(is_junction and is_junction())
+    import resplit  # Path.is_junction is 3.12+; resplit.is_junction falls back on 3.10/3.11
+    return p.is_symlink() or resplit.is_junction(p)
 
 
 def ensure_figure_links(corpus: Path = None, dry_run: bool = False) -> list[str]:
@@ -755,6 +762,11 @@ def update_index_md():
 
 
 def main():
+    # A console that cannot encode a marker like \u2713 (cp950, cp1252, redirected output) gets
+    # "?" instead of a crash; on a UTF-8 stdout nothing changes.
+    for _stream in (sys.stdout, sys.stderr):
+        if getattr(_stream, "errors", None) == "strict" and hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(errors="replace")
     # One line at the very end of the output when a newer release exists (T2N_UPDATE_CHECK=0: off).
     from shared import update_check
     update_check.register()

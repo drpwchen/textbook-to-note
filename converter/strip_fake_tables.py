@@ -24,6 +24,13 @@ Usage:
   python strip_fake_tables.py --apply --only-completed PROGRESS.json
         # restrict to books a batch has already finished, so a running batch is never raced
 """
+
+import sys
+if sys.version_info < (3, 10):  # before anything that needs 3.10 is evaluated
+    sys.stderr.write("textbook-to-note needs Python 3.10 or newer (this is %d.%d.%d)\n"
+                     % sys.version_info[:3])
+    sys.exit(2)
+
 import argparse
 import json
 import re
@@ -206,4 +213,9 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    # A console that cannot encode a marker like \u2713 (cp950, cp1252, redirected output) gets
+    # "?" instead of a crash; on a UTF-8 stdout nothing changes.
+    for _stream in (sys.stdout, sys.stderr):
+        if getattr(_stream, "errors", None) == "strict" and hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(errors="replace")
     raise SystemExit(main())

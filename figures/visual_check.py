@@ -10,6 +10,13 @@ describe the image, then compare loosely against the caption text. If the
 description's modality / anatomy keywords disagree with the caption, mark
 as a potential mismatch.
 """
+
+import sys
+if sys.version_info < (3, 10):  # before anything that needs 3.10 is evaluated
+    sys.stderr.write("textbook-to-note needs Python 3.10 or newer (this is %d.%d.%d)\n"
+                     % sys.version_info[:3])
+    sys.exit(2)
+
 import base64
 import json
 import os
@@ -156,6 +163,11 @@ def sample_check(figures: list, fig_dir: Path, n: int = 3) -> dict:
 
 
 if __name__ == "__main__":
+    # A console that cannot encode a marker like \u2713 (cp950, cp1252, redirected output) gets
+    # "?" instead of a crash; on a UTF-8 stdout nothing changes.
+    for _stream in (sys.stdout, sys.stderr):
+        if getattr(_stream, "errors", None) == "strict" and hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(errors="replace")
     import sys
     if len(sys.argv) < 2:
         print("usage: visual_check.py <fig_dir>")

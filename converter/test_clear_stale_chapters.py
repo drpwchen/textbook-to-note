@@ -17,7 +17,7 @@ import tempfile
 import time
 from pathlib import Path
 
-import fitz
+import pymupdf as fitz
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))

@@ -4,7 +4,7 @@ People install this tool with `git clone` and never look at GitHub again, so the
 that a fix shipped. The converter CLIs (`convert.py`, `post_convert.py`) call `register()` first
 thing in `main()`; at interpreter exit `run()` decides, in code, whether to print one line:
 
-    textbook-to-note 有新版 0.9.1（你現在是 0.9.0），對 AI 說『幫我更新轉檔工具』
+    textbook-to-note 有新版 1.0.1（你現在是 1.0.0），對 AI 說『幫我更新轉檔工具』 · New version 1.0.1 (you have 1.0.0): ask your AI agent to update textbook-to-note
 
 How it decides:
 - The installed version is the `version = "…"` line of this checkout's `pyproject.toml`
@@ -15,14 +15,20 @@ How it decides:
   used with no network at all.
 - One GET, `TIMEOUT_S` = 3 s, header `User-Agent: textbook-to-note-update-check`. Nothing about
   the user, the machine, the books or the run is sent. No GitHub account is needed.
-- No network, a timeout, rate limiting (HTTP 403/429), no release (404), a malformed answer or an
+- Rate limiting: the unauthenticated API allows 60 requests per hour per IP, which a classroom
+  behind one NAT address exhausts. When the API answers HTTP 403 or 429, one more GET (same
+  timeout, same User-Agent) reads `version = "…"` from `pyproject.toml` on the `main` branch
+  (`RAW_URL`). That equals the latest release because the version is bumped only in the
+  release commit.
+- No network, a timeout, no release (404), a malformed answer, a failed fallback or an
   unwritable cache -> silently nothing. A failed attempt still records its time, so an offline
-  machine waits at most TIMEOUT_S once a day, not on every run.
+  machine waits at most 2 x TIMEOUT_S once a day, not on every run.
 - The line is printed only when the latest release is strictly newer than the installed version.
 
 `T2N_UPDATE_CHECK=0` turns all of it off: `register()` does nothing, no file is read or written,
 no request is made, and the output is byte-identical to a build without this module.
-Test hooks: `T2N_UPDATE_URL` (API URL), `T2N_UPDATE_CACHE` (cache file path).
+Test hooks: `T2N_UPDATE_URL` (API URL), `T2N_UPDATE_RAW_URL` (fallback URL), `T2N_UPDATE_CACHE`
+(cache file path).
 """
 from __future__ import annotations
 
@@ -35,10 +41,12 @@ import time
 from pathlib import Path
 
 API_URL = "https://api.github.com/repos/drpwchen/textbook-to-note/releases/latest"
+RAW_URL = "https://raw.githubusercontent.com/drpwchen/textbook-to-note/main/pyproject.toml"
 CHECK_INTERVAL_S = 24 * 3600
 TIMEOUT_S = 3.0
 USER_AGENT = "textbook-to-note-update-check"
-MESSAGE = "textbook-to-note 有新版 {latest}（你現在是 {current}），對 AI 說『幫我更新轉檔工具』"
+MESSAGE = ("textbook-to-note 有新版 {latest}（你現在是 {current}），對 AI 說『幫我更新轉檔工具』"
+           " · New version {latest} (you have {current}): ask your AI agent to update textbook-to-note")
 
 _registered = False
 
@@ -75,18 +83,41 @@ def installed_version() -> str | None:
         return None
 
 
-def fetch_latest(url: str | None = None, timeout: float = TIMEOUT_S) -> str | None:
-    """tag_name of the latest release, or None on any failure."""
+def _get(url: str, timeout: float, accept: str | None = None) -> str | None:
+    """Body of one GET (at most 64 KiB) or None when the status is not 200. Raises on errors."""
     import urllib.request
-    req = urllib.request.Request(url or os.environ.get("T2N_UPDATE_URL") or API_URL,
-                                 headers={"User-Agent": USER_AGENT,
-                                          "Accept": "application/vnd.github+json"})
+    headers = {"User-Agent": USER_AGENT}
+    if accept:
+        headers["Accept"] = accept
+    with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=timeout) as r:
+        if r.status != 200:
+            return None
+        return r.read(65536).decode("utf-8")
+
+
+def fetch_pyproject_version(url: str | None = None, timeout: float = TIMEOUT_S) -> str | None:
+    """`version = "…"` of pyproject.toml on main (the rate-limit fallback), or None."""
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            if r.status != 200:
-                return None
-            tag = json.loads(r.read(65536).decode("utf-8")).get("tag_name")
-            return tag if parse_version(tag) else None
+        body = _get(url or os.environ.get("T2N_UPDATE_RAW_URL") or RAW_URL, timeout)
+        m = re.search(r'(?m)^version\s*=\s*"([^"]+)"', body or "")
+        return m.group(1) if m and parse_version(m.group(1)) else None
+    except Exception:
+        return None
+
+
+def fetch_latest(url: str | None = None, timeout: float = TIMEOUT_S) -> str | None:
+    """tag_name of the latest release; on HTTP 403/429 (rate limit) the version on main via
+    `fetch_pyproject_version()`; None on any other failure."""
+    import urllib.error
+    try:
+        body = _get(url or os.environ.get("T2N_UPDATE_URL") or API_URL, timeout,
+                    "application/vnd.github+json")
+        tag = json.loads(body).get("tag_name") if body else None
+        return tag if parse_version(tag) else None
+    except urllib.error.HTTPError as e:
+        if e.code in (403, 429):
+            return fetch_pyproject_version(timeout=timeout)
+        return None
     except Exception:
         return None
 

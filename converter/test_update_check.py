@@ -42,6 +42,12 @@ class Fake(BaseHTTPRequestHandler):
             body, code = json.dumps({"tag_name": f"v{CURRENT}"}), 200
         elif self.path == "/ratelimit":
             body, code = json.dumps({"message": "API rate limit exceeded"}), 403
+        elif self.path == "/ratelimit429":
+            body, code = json.dumps({"message": "Too many requests"}), 429
+        elif self.path == "/raw-newer":
+            body, code = '[project]\nname = "textbook-to-note"\nversion = "99.0.0"\n', 200
+        elif self.path == "/raw-same":
+            body, code = f'[project]\nversion = "{CURRENT}"\n', 200
         else:
             body, code = "not json", 200
         self.send_response(code)
@@ -62,6 +68,8 @@ tmp = Path(tempfile.mkdtemp(prefix="t2n_upd_"))
 def cli(env_extra: dict, cache: Path | None = None) -> tuple[bytes, float]:
     env = {k: v for k, v in os.environ.items() if not k.startswith("T2N_UPDATE")}
     env["PYTHONIOENCODING"] = "utf-8"
+    # never reach the real raw.githubusercontent.com: a dead fallback unless a case sets one
+    env["T2N_UPDATE_RAW_URL"] = "http://127.0.0.1:9/pyproject.toml"
     if cache is not None:
         env["T2N_UPDATE_CACHE"] = str(cache)
     env.update(env_extra)
@@ -77,8 +85,9 @@ line = uc.MESSAGE.format(latest="99.0.0", current=CURRENT)
 # --- pure functions -----------------------------------------------------------------------
 check("parse_version v-prefix", uc.parse_version("v0.10.2") == (0, 10, 2))
 check("parse_version garbage -> None", uc.parse_version("latest") is None and uc.parse_version(None) is None)
-check("notice when newer", uc.notice("0.8.3", "0.9.0") ==
-      "textbook-to-note 有新版 0.9.0（你現在是 0.8.3），對 AI 說『幫我更新轉檔工具』")
+check("notice when newer (one bilingual line)", uc.notice("0.8.3", "0.9.0") ==
+      "textbook-to-note 有新版 0.9.0（你現在是 0.8.3），對 AI 說『幫我更新轉檔工具』"
+      " · New version 0.9.0 (you have 0.8.3): ask your AI agent to update textbook-to-note")
 check("no notice when equal", uc.notice("0.9.0", "0.9.0") is None)
 check("no notice when older", uc.notice("0.10.0", "0.9.9") is None)
 check("no notice without latest", uc.notice("0.9.0", None) is None)
@@ -116,7 +125,35 @@ check("offline, second run: no wait", dt2 < uc.TIMEOUT_S, dt2)
 
 # --- Scenario: rate limited / malformed ----------------------------------------------------
 out, _ = cli({"T2N_UPDATE_URL": BASE + "/ratelimit"}, tmp / "c3.json")
-check("HTTP 403: output identical", out == baseline)
+check("HTTP 403, fallback unreachable: output identical", out == baseline)
+
+# --- Scenario: rate limited, the pyproject.toml fallback answers ---------------------------
+n = len(HITS)
+out, _ = cli({"T2N_UPDATE_URL": BASE + "/ratelimit", "T2N_UPDATE_RAW_URL": BASE + "/raw-newer"},
+             tmp / "c6.json")
+check("HTTP 403 + fallback newer: output = original output + the line",
+      out in (baseline + (line + os.linesep).encode("utf-8"), baseline + (line + "\n").encode("utf-8")),
+      out[-200:])
+check("HTTP 403: exactly one fallback request, after the API one",
+      [h[0] for h in HITS[n:]] == ["/ratelimit", "/raw-newer"], [h[0] for h in HITS[n:]])
+check("fallback request carries the same User-Agent",
+      HITS[-1][1].get("User-Agent") == uc.USER_AGENT, HITS[-1:])
+n = len(HITS)
+out, _ = cli({"T2N_UPDATE_URL": BASE + "/ratelimit429", "T2N_UPDATE_RAW_URL": BASE + "/raw-newer"},
+             tmp / "c7.json")
+check("HTTP 429 + fallback newer: the line", line in out.decode("utf-8"), out[-200:])
+out, _ = cli({"T2N_UPDATE_URL": BASE + "/ratelimit", "T2N_UPDATE_RAW_URL": BASE + "/raw-same"},
+             tmp / "c8.json")
+check("HTTP 403 + fallback same version: output identical", out == baseline, out[-200:])
+n = len(HITS)
+out, _ = cli({"T2N_UPDATE_URL": BASE + "/newer", "T2N_UPDATE_RAW_URL": BASE + "/raw-newer"},
+             tmp / "c9.json")
+check("API answers: no fallback request", [h[0] for h in HITS[n:]] == ["/newer"],
+      [h[0] for h in HITS[n:]])
+out, _ = cli({"T2N_UPDATE_URL": BASE + "/garbage", "T2N_UPDATE_RAW_URL": BASE + "/raw-newer"},
+             tmp / "c10.json")
+check("malformed API answer (not a rate limit): no fallback, output identical",
+      out == baseline and HITS[-1][0] == "/garbage")
 out, _ = cli({"T2N_UPDATE_URL": BASE + "/garbage"}, tmp / "c4.json")
 check("malformed answer: output identical", out == baseline)
 

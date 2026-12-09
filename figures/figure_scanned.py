@@ -174,7 +174,7 @@ def _render_page(pdf_path: str, page_idx: int, out_path: Path,
 
     Cache key: <pdf_sha1[:12]>_pg<N>_<dpi>dpi.png inside _render_cache/.
     """
-    import fitz
+    import pymupdf as fitz
     sha = pdf_sha1 or _pdf_sha1_short(pdf_path)
     render_path = _render_cache_dir(out_path) / f"{sha}_pg{page_idx}_{dpi}dpi.png"
     if render_path.exists():
@@ -328,7 +328,7 @@ def analyze_page(pdf_path: str, page_idx: int, out_path: Path,
     key = (sha, page_idx, dpi, POLICY_VERSION)
     if key in _PAGE_CACHE:
         return _PAGE_CACHE[key]
-    import fitz
+    import pymupdf as fitz
     doc = fitz.open(pdf_path)
     page = doc[page_idx]
     pw, ph = page.rect.width, page.rect.height

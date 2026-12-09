@@ -412,7 +412,7 @@ class DoclingTableWorker:
 # === Worker-side entrypoint (runs INSIDE the Docling venv only) ==============================
 # Everything below this point imports Docling/torch and must never be imported/executed by the
 # parent process -- it is only reached via `python docling_tables.py --worker`, launched with
-# DOCLING_VENV_PY as the interpreter. `import fitz` (used by content_retention_check, parent
+# DOCLING_VENV_PY as the interpreter. `import pymupdf` (used by content_retention_check, parent
 # side) is deliberately NOT at module top-level for the same reason: the Docling venv this
 # session does not have PyMuPDF installed, and this one file is imported by both sides.
 
@@ -662,7 +662,7 @@ def content_retention_check(
     if doc is not None:
         fitz_text = _clip_text(table, doc, b)
     elif pdf_path is not None:
-        import fitz  # local import -- see module-level note; not available in the Docling venv
+        import pymupdf as fitz  # local import -- see module-level note; not available in the Docling venv
         try:
             d = fitz.open(pdf_path)
         except Exception:
@@ -731,7 +731,7 @@ def _cell_rects(table: DoclingTable, page_h: float, pad: float = _CELL_PAD) -> l
     origin that is neither known value makes the whole function bail to None (caller falls back
     to whole-table clipping) rather than guess a flip -- same policy the table bbox uses.
     """
-    import fitz  # local import -- see module-level note; not available in the Docling venv
+    import pymupdf as fitz  # local import -- see module-level note; not available in the Docling venv
     out = []
     for c in table.cells:
         b = c.get("bbox")
@@ -774,7 +774,7 @@ def _cell_hull_text(page, cell_rects: list) -> str:
     because `clip=` slices a word that straddles the boundary and yields a fragment token --
     the artifact that produced the bogus §F7 ligature finding. A whole word is either in or out.
     """
-    import fitz  # local import -- see module-level note; not available in the Docling venv
+    import pymupdf as fitz  # local import -- see module-level note; not available in the Docling venv
     hull = fitz.Rect(cell_rects[0][1])
     for _, r in cell_rects[1:]:
         hull |= r
@@ -794,7 +794,7 @@ def _clip_text(table: DoclingTable, doc, b: dict) -> str | None:
     own extent removes that false-positive class at the source instead of trying to explain it
     away with token-level suppression rules afterwards.
     """
-    import fitz  # local import -- see module-level note; not available in the Docling venv
+    import pymupdf as fitz  # local import -- see module-level note; not available in the Docling venv
     try:
         if not (0 <= table.page_no - 1 < doc.page_count):
             return None
@@ -993,7 +993,7 @@ def _source_tokens(table, pdf_path=None, doc=None) -> set | None:
     if doc is not None:
         text = _page_text(doc, table.page_no)
     elif pdf_path is not None:
-        import fitz
+        import pymupdf as fitz
         try:
             d = fitz.open(pdf_path)
         except Exception:

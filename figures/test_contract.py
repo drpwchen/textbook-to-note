@@ -31,6 +31,7 @@ rather than partially skip:
 """
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -61,7 +62,7 @@ def _far_off_page(pdf_path: str, base_page: int, min_dist: int = FAR_OFF_MIN_DIS
     """Pick a page >= min_dist away from base_page (1-indexed), clamped to the
     document's actual page count. Returns None if the document is too short
     to place such a page in either direction."""
-    import fitz
+    import pymupdf as fitz
     doc = fitz.open(pdf_path)
     total = doc.page_count
     doc.close()
@@ -171,6 +172,41 @@ else:
               "far-off page → status fail + hard_fail true + no file",
               "off-by-one page → neighbor sweep recovers (status pass)"):
         skip(n, "T2N_TEST_PDF not set or file missing")
+
+# CLI stdout is pure JSON, on the bundled sample (OpenStax A&P ch. 1, Fig 1.6 on PDF page 9):
+# PyMuPDF's find_tables() prints "Consider using the pymupdf_layout package…" to stdout, which
+# must end up on stderr, not in front of the JSON.
+SAMPLE_PDF = HERE.parent / "examples" / "sample" / "OpenStax_Anatomy-and-Physiology-Ch1_1e_2013.pdf"
+_cli_out = HERE / "_test_contract_cli.png"
+proc = subprocess.run(
+    [sys.executable, "-B", str(HERE / "figure_remap.py"), "extract", "--book", "sample",
+     "--fig-id", "1.6", "--caption", "", "--out", str(_cli_out), "--pdf", str(SAMPLE_PDF),
+     "--page", "9", "--source", "pdf"],
+    capture_output=True, env={**os.environ, "T2N_UPDATE_CHECK": "0"}, timeout=300)
+try:
+    _cli_json = json.loads(proc.stdout.decode("utf-8"))
+except ValueError as e:
+    _cli_json = {"_error": f"{e}: {proc.stdout[:120]!r}"}
+check("extract CLI: stdout is exactly one JSON object (library chatter goes to stderr)",
+      isinstance(_cli_json, dict) and set(_cli_json) == CONTRACT_KEYS, _cli_json)
+check("extract CLI on the bundled sample: Fig 1.6 p.9 → pass, exit 0",
+      _cli_json.get("status") == "pass" and proc.returncode == 0,
+      (proc.returncode, _cli_json.get("status"), proc.stderr[-200:]))
+proc = subprocess.run(
+    [sys.executable, "-B", str(HERE / "figure_remap.py"), "extract", "--book", "sample",
+     "--fig-id", "1.6", "--caption", "", "--out", str(_cli_out), "--pdf", str(SAMPLE_PDF),
+     "--page", "1", "--source", "pdf"],
+    capture_output=True, env={**os.environ, "T2N_UPDATE_CHECK": "0"}, timeout=300)
+try:
+    _cli_json = json.loads(proc.stdout.decode("utf-8"))
+except ValueError as e:
+    _cli_json = {"_error": f"{e}: {proc.stdout[:120]!r}"}
+check("extract CLI, far-off page: stdout still one JSON object, status fail, exit 1",
+      isinstance(_cli_json, dict) and _cli_json.get("status") == "fail" and proc.returncode == 1,
+      (proc.returncode, _cli_json))
+# the extractor leaves <out>.fail.json next to a refused crop (checks 3 and above)
+for _p in [*HERE.glob("_test_contract_cli*"), *HERE.glob("_test_contract_tmp*")]:
+    _p.unlink(missing_ok=True)
 
 # internal gate CLI is guarded
 proc = subprocess.run(
@@ -328,7 +364,7 @@ try:
         _g.qc_caption_match(probe_img, "Figure 1.1 A caption")
         probe_pdf = HERE / "_test_vision_probe.pdf"
         try:
-            import fitz
+            import pymupdf as fitz
             d = fitz.open()
             d.new_page()
             d.save(str(probe_pdf))
