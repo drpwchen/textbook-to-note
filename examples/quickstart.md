@@ -61,7 +61,7 @@ python converter/convert.py --batch-dir books
 Expected:
 
 ```
-  [1/1] OpenStax_Anatomy-and-Physiology-Ch1_1e_2013.pdf: 33p, 5t, 39f, 3 pseudo-table rejected
+  [1/1] OpenStax_Anatomy-and-Physiology-Ch1_1e_2013.pdf: 33p, 5t, 40f, 3 pseudo-table rejected
 Converted: 1 | Failed (Surya unavailable): 0 | Errors: 0
 ```
 
@@ -224,7 +224,7 @@ cp examples/sample/OpenStax_Anatomy-and-Physiology-Ch1_1e_2013.pdf books/
 python converter/convert.py --batch-dir books
 ```
 
-應該看到 `33p, 5t, 39f, 3 pseudo-table rejected` 和 `Converted: 1`。markdown 在
+應該看到 `33p, 5t, 40f, 3 pseudo-table rejected` 和 `Converted: 1`。markdown 在
 `output/OpenStax_Anatomy-and-Physiology-Ch1_1e_2013/`，每個 PDF 頁開頭有 `<!-- page N -->`。
 
 ### 3 · 重切成 corpus（不到 1 秒）

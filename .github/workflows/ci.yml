@@ -104,7 +104,7 @@ jobs:
             examples/quickstart.md | tr -d '\r' > "$RUNNER_TEMP/quickstart.sh"
           cat "$RUNNER_TEMP/quickstart.sh"
           bash -e "$RUNNER_TEMP/quickstart.sh" 2>&1 | tee "$RUNNER_TEMP/quickstart.log"
-          grep -F "33p, 5t, 39f, 3 pseudo-table rejected" "$RUNNER_TEMP/quickstart.log"
+          grep -F "33p, 5t, 40f, 3 pseudo-table rejected" "$RUNNER_TEMP/quickstart.log"
           grep -F "config valid 10 files" "$RUNNER_TEMP/quickstart.log"
           grep -F "1/1 books pass" "$RUNNER_TEMP/quickstart.log"
 

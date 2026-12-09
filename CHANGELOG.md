@@ -44,7 +44,8 @@ what is covered, and why a change to default output is a minor version, is in
 - **`Figure 1.4 and Figure 1.5` no longer gets a marker inside a word.** The figure-reference
   pattern took a trailing panel letter (`Figure 2.3a and b`) even when it was the first letter
   of the next word, giving `Figure 1.4 and F <!-- REF: Figure 1.4 and F → see PDF page 5 -->igure 1.5`
-  (in the quickstart sample itself; a search for `Figure 1.5` missed the line). The same
+  (in the quickstart sample itself; a search for `Figure 1.5` missed the line — the sample now
+  reports `40f` instead of `39f`, `Figure 1.5` being a reference of its own). The same
   happened after `,` (`Figure 1.4, w <!-- … -->hich`) and `to`. A panel letter is now taken only
   when no letter follows it. **Existing corpora change on the next re-conversion** (not on
   `--resplit`, which does not re-annotate): on the author's corpus 3,621 lines in 962 files of
