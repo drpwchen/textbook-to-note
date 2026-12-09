@@ -264,17 +264,104 @@ def column_order_boxes(items: list, page_w: float, page_x0: float = 0.0,
     return ordered
 
 
+# --- Off-centre gutter check (openspec change column-sort-offcentre-gutter) ---
+# The centre split above is wrong when the gutter sits well off centre (BMJ: left margin strip,
+# gutter at 0.59 of the width): every line of the column that contains the centre spans
+# centre ± tol, is filed as a full-width separator, and the output alternates one line of each
+# column. So once the centre split has accepted a page, measure the real gutter from the
+# column-width lines and, if the centre split misfiles lines that have a column line beside them
+# across that gutter, decline the page (plain get_text(), as every declined page). Declining —
+# not re-sorting at the measured gutter — because on row-laid tables and forms the content
+# stream is already row-major and a column sort at any x scrambles it (measured on the guideline
+# corpus). Kill-switch: T2N_COLUMN_GUTTER_CHECK=0 → byte-identical to the unchecked centre split.
+COLUMN_GUTTER_LINE_FRAC = (0.25, 0.60)  # a "column line" is this wide (fraction of page width)
+COLUMN_GUTTER_SEARCH = (0.30, 0.75)     # gutter candidates, as fractions of page width
+COLUMN_GUTTER_MAX_CROSS_FRAC = 0.10     # at most this share of column lines may cross the gutter
+COLUMN_GUTTER_MIN_PT = 4.0              # the gutter strip is at least this wide
+COLUMN_GUTTER_MIN_SIDE = 5              # column lines needed entirely on each side of it
+COLUMN_GUTTER_MISFILED_MIN = 1          # misfiled lines (with a neighbour across) that decline
+
+
+def column_gutter_check_enabled() -> bool:
+    return os.environ.get("T2N_COLUMN_GUTTER_CHECK", "1") != "0"
+
+
+def _column_lines(items: list, page_w: float) -> list:
+    lo, hi = COLUMN_GUTTER_LINE_FRAC
+    return [it for it in items if lo * page_w <= it[2] - it[0] <= hi * page_w]
+
+
+def find_text_gutter(items: list, page_w: float, page_x0: float = 0.0) -> float | None:
+    """x of the vertical strip that splits a text-layer page into two columns, or None.
+
+    `items` are upright `(x0, y0, x1, y1, text)` lines. Only column-width lines are counted
+    (figure labels and table cells are too narrow, banners and single-column prose too wide).
+    The crossing count is exact: it is constant on each open interval between line edges, so
+    the band is cut at every edge and the widest run of intervals at the lowest count wins.
+    """
+    if page_w <= 0:
+        return None
+    cols = _column_lines(items, page_w)
+    if not cols:
+        return None
+    lo, hi = (page_x0 + f * page_w for f in COLUMN_GUTTER_SEARCH)
+    edges = sorted({lo, hi, *(e for c in cols for e in (c[0], c[2]) if lo < e < hi)})
+    spans = []  # (a, b, crossers) per open interval
+    for a, b in zip(edges, edges[1:]):
+        spans.append((a, b, sum(1 for c in cols if c[0] <= a and c[2] >= b)))
+    low = min(s[2] for s in spans)
+    if low > COLUMN_GUTTER_MAX_CROSS_FRAC * len(cols):
+        return None
+    best, run = None, None
+    for a, b, n in spans:
+        if n == low:
+            run = (run[0], b) if run else (a, b)
+            if best is None or run[1] - run[0] > best[1] - best[0]:
+                best = run
+        else:
+            run = None
+    if best[1] - best[0] < COLUMN_GUTTER_MIN_PT:
+        return None
+    gx = (best[0] + best[1]) / 2.0
+    if (sum(1 for c in cols if c[2] <= gx) < COLUMN_GUTTER_MIN_SIDE
+            or sum(1 for c in cols if c[0] >= gx) < COLUMN_GUTTER_MIN_SIDE):
+        return None
+    return gx
+
+
+def centre_split_misfiles(items: list, page_w: float, page_x0: float = 0.0) -> bool:
+    """True when a measured gutter shows the page-centre split filing column lines as
+    full-width while a column line sits beside them across the gutter (→ interleaved output)."""
+    gx = find_text_gutter(items, page_w, page_x0)
+    if gx is None:
+        return False
+    cols = _column_lines(items, page_w)
+    left = [c for c in cols if c[2] <= gx]
+    right = [c for c in cols if c[0] >= gx]
+    center, tol = page_x0 + page_w / 2.0, page_w * COLUMN_TOL_FRAC
+
+    def misfiled(c, across):
+        return (c[0] < center - tol and c[2] > center + tol
+                and any(o[1] < c[3] and c[1] < o[3] for o in across))
+
+    n = sum(1 for c in left if misfiled(c, right)) + sum(1 for c in right if misfiled(c, left))
+    return n >= COLUMN_GUTTER_MISFILED_MIN
+
+
 def column_sorted_text(page) -> str | None:
     """Return page text reordered into two-column reading order, or None when the page is
     single-column / ambiguous (caller then falls back to plain get_text() → byte-identical to
     the pre-change behavior). Operates at dict-mode line granularity: fitz merges same-baseline
     left+right text at the block level, so lines are the reliable unit for column separation.
+    Also None when the centre split is accepted but an off-centre gutter shows it misfiles
+    column lines (see centre_split_misfiles()).
     """
     if os.environ.get("T2N_COLUMN_SORT", "1") == "0":
         return None
 
     d = page.get_text("dict")
     lines = []  # (x0, y0, x1, y1, text)
+    upright = []  # the same tuples, horizontal left-to-right lines only (gutter check)
     for blk in d.get("blocks", []):
         if blk.get("type") != 0:  # skip image blocks
             continue
@@ -283,10 +370,17 @@ def column_sorted_text(page) -> str | None:
             if not txt.strip():
                 continue
             bb = ln["bbox"]
-            lines.append((bb[0], bb[1], bb[2], bb[3], txt))
+            it = (bb[0], bb[1], bb[2], bb[3], txt)
+            lines.append(it)
+            dx, dy = ln.get("dir", (1.0, 0.0))
+            if abs(dx - 1.0) <= 1e-3 and abs(dy) <= 1e-3:
+                upright.append(it)
 
     ordered = column_order_boxes(lines, page.rect.width, page.rect.x0)
     if ordered is None:
+        return None
+    if column_gutter_check_enabled() and centre_split_misfiles(upright, page.rect.width,
+                                                               page.rect.x0):
         return None
     return "\n".join(l[4] for l in ordered)
 
