@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import ast
+import re
 import os
 import shutil
 import subprocess
@@ -89,6 +90,44 @@ if old_py:
               (r.returncode, r.stderr[-200:]))
 else:
     print("  (T2N_TEST_OLD_PYTHON unset: the run-under-3.9 checks are skipped)")
+
+# --- 1b. missing core packages: one line, not a traceback --------------------------------
+DEP_LINE = ("textbook-to-note: missing package(s): pymupdf, pdfplumber, Pillow, numpy - run: "
+            "pip install -r requirements.txt (inside the tool's venv; AGENTS.md Step 2)")
+req = (ROOT / "requirements.txt").read_text(encoding="utf-8")
+pip_names = re.findall(r"(?m)^([A-Za-z][A-Za-z0-9_.-]*)\s*[<>=]", req)
+for rel in CLIS:
+    text = (ROOT / rel).read_text(encoding="utf-8")
+    m = re.search(r"_missing = \[_p for _m, _p in \((.*?)\) if", text, re.S)
+    named = re.findall(r'\("[^"]+", "([^"]+)"\)', m.group(1)) if m else []
+    check(f"package check names exactly requirements.txt's core set: {rel}",
+          sorted(named) == sorted(pip_names), (named, pip_names))
+    # -S: no site-packages, so none of the four is importable; -I keeps PYTHONPATH etc. out
+    r = subprocess.run([sys.executable, "-S", "-I", str(ROOT / rel), "--help"],
+                       capture_output=True, text=True, env=child_env())
+    check(f"no packages: {rel} exits 2 with one readable line, no traceback",
+          r.returncode == 2 and r.stderr.strip() == DEP_LINE and r.stdout == ""
+          and "Traceback" not in r.stderr, (r.returncode, r.stderr[-300:]))
+    check(f"the missing-package line is ASCII: {rel}", DEP_LINE.isascii())
+r = subprocess.run([sys.executable, str(ROOT / "converter" / "convert.py"), "--help"],
+                   capture_output=True, text=True, env=child_env())
+check("packages present: convert.py --help runs and prints no package line",
+      r.returncode == 0 and "missing package" not in r.stderr and r.stdout.startswith("usage:"),
+      (r.returncode, r.stderr[-200:]))
+for rel in CLIS:  # a misspelt module name in one CLI's check would block that CLI for everyone
+    r = subprocess.run([sys.executable, str(ROOT / rel), "--help"], capture_output=True,
+                       text=True, env=child_env())
+    check(f"packages present: {rel} prints no package line", "missing package" not in r.stderr,
+          (r.returncode, r.stderr[-200:]))
+probe = ("import sys; sys.modules['requests'] = None; sys.path.insert(0, %r); "
+         "import scan_fix_negatives as s; s.verify_dark_with_ollama_vision(['x.png'])"
+         % str(ROOT / "converter"))
+r = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, env=child_env())
+check("--verify-dark without requests: one line, exit 2",
+      r.returncode == 2 and r.stderr.strip() == "textbook-to-note: --verify-dark needs the optional "
+      "package requests - run: pip install requests" and "Traceback" not in r.stderr,
+      (r.returncode, r.stderr[-300:]))
+
 
 # --- 3. --batch-dir file discovery -------------------------------------------------------
 tmp = Path(tempfile.mkdtemp(prefix="t2n_hard_"))

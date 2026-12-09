@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "textbook-to-note"
-version = "1.0.0"
+version = "1.0.1"
 description = "PDF/EPUB textbooks to greppable markdown with page markers, tables and figure references"
 readme = "README.md"
 license = { file = "LICENSE" }
