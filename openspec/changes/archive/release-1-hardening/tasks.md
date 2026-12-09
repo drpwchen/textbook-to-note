@@ -38,12 +38,12 @@
 - [x] Full CI test list green locally on Windows: Python 3.12 + PyMuPDF 1.27.2, Python 3.10 +
       PyMuPDF 1.28.2, Python 3.10 + PyMuPDF 1.25.0 (the floor)
 - [x] Corpus count of the broken REF pattern (proposal § Why)
-- [ ] CI run on GitHub (needs a push — not done on this branch)
-- [ ] Real Mac run of the quickstart (review B3; none in this environment)
+- [x] CI run on GitHub: branch `release/1.0`, all jobs on ubuntu / windows / macos × 3.10 / 3.12 + quickstart ×3 + windows-cp1252 (3.9 now installed with uv: setup-python has none for Ubuntu 26.04)
+- [x] Mac: the `quickstart (macos-latest)` and `test (macos-latest, …)` CI jobs run it on a GitHub macOS runner. A hand run on a physical Mac was not done; README claims only what CI runs
 
 ## Ship
 
 - [x] `CHANGELOG.md` entries under [Unreleased]
-- [ ] Maintainer approval of this proposal and delta
-- [ ] Version bump to 1.0.0 + tag + GitHub Release (release step)
-- [ ] Archive: fold delta into `openspec/specs/`, move this directory to `changes/archive/`
+- [x] Maintainer approval — Paul delegated the 1.0 release work to the agent on 2026-12-09 (「給你自己做完這些了」); scope = the independent review's findings
+- [x] Version bump to 1.0.0 + tag + GitHub Release (release step)
+- [x] Archive: fold delta into `openspec/specs/`, move this directory to `changes/archive/`

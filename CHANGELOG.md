@@ -10,7 +10,7 @@ project used loose semantic versioning; from 1.0.0 it follows Semantic Versionin
 what is covered, and why a change to default output is a minor version, is in
 [`docs/versioning.md`](docs/versioning.md).
 
-## [Unreleased] — The converter tells you when a new version is out; installs and runs on macOS, Linux and Windows from a fresh clone
+## [1.0.0] — 2026-12-09 — The converter tells you when a new version is out; installs and runs on macOS, Linux and Windows from a fresh clone
 
 ### Added
 - **A run ends with one line when a newer release is on GitHub.** People install with
@@ -28,7 +28,7 @@ what is covered, and why a change to default output is a minor version, is in
   hearing about it); `T2N_UPDATE_CHECK=0` turns it off and the output is then byte-identical to
   0.9.0. `AGENTS.md` § Updating tells an agent how to update (pull, reinstall dependencies,
   summarise this changelog since the installed version). Specs:
-  `openspec/changes/archive/update-check/`, `openspec/changes/release-1-hardening/`.
+  `openspec/changes/archive/update-check/`, `openspec/changes/archive/release-1-hardening/`.
 - **Every command line refuses Python 3.9 in one line.** The `python3` that Apple's
   command-line tools install is 3.9; `pip install -r requirements.txt` succeeded on it and the
   first `convert.py` run died with `TypeError: unsupported operand type(s) for |`. Every CLI the
