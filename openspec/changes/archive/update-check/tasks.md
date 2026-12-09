@@ -18,5 +18,8 @@
 ## Ship
 
 - [x] `CHANGELOG.md` entry under [Unreleased]
-- [ ] Version bump + tag + GitHub Release (maintainer says when)
-- [ ] Archive: fold delta into `openspec/specs/`, move this directory to `changes/archive/`
+- [ ] Version bump + tag + GitHub Release (release step of 1.0.0; the GitHub Release object is what
+      `releases/latest` reads — a tag alone is never announced)
+- [x] Archive: fold delta into `openspec/specs/`, move this directory to `changes/archive/`
+      (2026-12-09, ships in 1.0.0; the bilingual line and the raw pyproject fallback are
+      `release-1-hardening`)
