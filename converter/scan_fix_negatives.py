@@ -25,6 +25,14 @@ if sys.version_info < (3, 10):  # before anything that needs 3.10 is evaluated
     sys.stderr.write("textbook-to-note needs Python 3.10 or newer (this is %d.%d.%d)\n"
                      % sys.version_info[:3])
     sys.exit(2)
+import importlib.util as _ilu  # core packages present? (named, not imported or installed)
+_missing = [_p for _m, _p in (("pymupdf", "pymupdf"), ("pdfplumber", "pdfplumber"),
+                              ("PIL", "Pillow"), ("numpy", "numpy")) if _ilu.find_spec(_m) is None]
+if _missing:
+    sys.stderr.write("textbook-to-note: missing package(s): %s - run: pip install -r "
+                     "requirements.txt (inside the tool's venv; AGENTS.md Step 2)\n"
+                     % ", ".join(_missing))
+    sys.exit(2)
 
 
 import argparse
@@ -419,7 +427,11 @@ def verify_dark_with_ollama_vision(dark_files: list[str], batch_size: int = 5) -
     (e.g. `ollama pull gemma3:4b`). Returns list of file paths confirmed as inverted.
     """
     import base64
-    import requests
+    try:
+        import requests
+    except ImportError:
+        sys.stderr.write("textbook-to-note: --verify-dark needs the optional package requests - run: pip install requests\n")
+        sys.exit(2)
 
     # T2N_OLLAMA_VISION_MODEL is the repo-wide name (figures/figure_qc_gate.py,
     # figures/visual_check.py). The bare OLLAMA_VISION_MODEL is the name this one

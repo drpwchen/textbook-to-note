@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
 title: "textbook-to-note"
 type: software
-version: 1.0.0
+version: 1.0.1
 date-released: 2026-12-09
 license: MIT
 url: "https://github.com/drpwchen/textbook-to-note"

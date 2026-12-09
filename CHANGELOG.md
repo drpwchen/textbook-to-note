@@ -10,6 +10,23 @@ project used loose semantic versioning; from 1.0.0 it follows Semantic Versionin
 what is covered, and why a change to default output is a minor version, is in
 [`docs/versioning.md`](docs/versioning.md).
 
+## [1.0.1] — 2026-12-09 — A missing package is named in one line, not a traceback
+
+### Fixed
+- **Running a command without its packages installed printed a Python traceback.** Skip
+  `pip install -r requirements.txt` (or run outside the tool's venv) and every CLI ended in
+  `ModuleNotFoundError: No module named 'pymupdf'` — readable to an engineer, not to a student,
+  and an agent had to guess the fix. The 22 documented CLIs now check the four core packages
+  right after the Python-version guard (`importlib.util.find_spec`: nothing is imported, nothing
+  is installed) and, if any is missing, print one ASCII line and exit 2:
+  `textbook-to-note: missing package(s): pymupdf, … - run: pip install -r requirements.txt (inside the tool's venv; AGENTS.md Step 2)`.
+  `scan_fix_negatives.py --verify-dark` does the same for its optional `requests`. Nothing is
+  installed automatically: without an active venv that would go into the system Python
+  (refused under PEP 668 on Homebrew and Debian), and the optional engines are multi-GB.
+  The optional engines already named themselves (pandoc, Docling, Surya, lancedb) and are
+  unchanged. With the packages installed the output is unchanged. Spec:
+  `openspec/changes/archive/missing-deps-message/`.
+
 ## [1.0.0] — 2026-12-09 — The converter tells you when a new version is out; installs and runs on macOS, Linux and Windows from a fresh clone
 
 ### Added
