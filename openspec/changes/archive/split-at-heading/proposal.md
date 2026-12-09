@@ -1,6 +1,6 @@
 # split-at-heading
 
-Tier 1 — drafted 2026-12-02, awaiting the maintainer's line-by-line approval.
+Tier 1 — drafted 2026-12-02, approved by the maintainer 2026-12-09 (release go-ahead), shipped in 0.9.0.
 
 ## Why
 
