@@ -253,13 +253,36 @@ the program (`shared/update_check.py`, at most once a day, 3 s timeout, no user 
 the API is rate-limited it reads the version of `pyproject.toml` on `main` instead);
 `T2N_UPDATE_CHECK=0` turns it off. Steps:
 
-1. Note the installed version: the `version = "…"` line of `pyproject.toml` in the clone.
-2. Check for local edits first: `git -C <clone> status --short`. If files the user changed would
-   be overwritten, stop and ask — never discard them.
-3. Pull: `git -C <clone> pull --ff-only`. (A Claude Code plugin install updates with
-   `/plugin update` instead.)
-4. Reinstall dependencies the same way they were installed in Step 2, with the clone's venv
-   active: `pip install -r requirements.txt` (or `pip install -e .`).
+1. Note the installed version: the `version = "…"` line of `pyproject.toml` in the install
+   folder.
+2. Find out how it was installed: does the install folder itself contain a `.git` entry?
+   (Look in that folder only — `git rev-parse` would also say "inside a work tree" for a ZIP
+   unpacked inside some other repository, such as a notes vault.)
+   - Yes → a **git clone**, go to 3a.
+   - No → a **ZIP download** (GitHub's "Download ZIP" button) or a copied folder, go to 3b.
+     Neither needs a GitHub account.
+   - A Claude Code plugin install updates with `/plugin update` instead; then go to 4.
+3a. **git clone.** Check for local edits first: `git -C <folder> status --short`. If files the
+   user changed would be overwritten, stop and ask — never discard them. Then
+   `git -C <folder> pull --ff-only`.
+3b. **ZIP / copied folder.** There is no pull; the new version is a fresh folder next to the old
+   one, never unpacked over it.
+   1. Download `https://github.com/drpwchen/textbook-to-note/archive/refs/heads/main.zip` (no
+      account needed) and unpack it to a NEW folder beside the old one, e.g.
+      `textbook-to-note-<new version>`.
+   2. Move the user's own data from the old folder into the new one — whatever of these exists:
+      `books/`, `output/`, `corpus/`, `cache/`, `.env`, and any `*.pdf` / `*.epub` the user put
+      in the folder itself. These are the paths `.gitignore` lists as user content. Do not move
+      `.venv/` (rebuilt in step 4) or anything else; if the user edited files that ship with the
+      tool, list them and ask before going on.
+   3. If the user's agent configuration, shortcuts or scripts point at the old folder path,
+      tell them which path changed. Keep the old folder until step 6 passes; then ask the user
+      whether to delete it (to the Recycle Bin / Trash).
+   Or offer to switch to a git clone now (`git clone https://github.com/drpwchen/textbook-to-note`,
+   then the same data move): every later update is then one `git pull`.
+4. Reinstall dependencies the same way they were installed in Step 2 (for a ZIP install: create
+   the venv in the NEW folder), with that venv active: `pip install -r requirements.txt` (or
+   `pip install -e .`).
 5. Read `CHANGELOG.md` from the top down to the section of the old version, and tell the user in
    their language what changed **for them** — especially entries that say an existing corpus
    changes on the next run or the search index has to be rebuilt. Offer to do that step.

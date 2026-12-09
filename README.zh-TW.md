@@ -158,7 +158,9 @@ shared/       環境變數驅動的設定（config.py）
 
 要更新，跟你的 AI agent 說「幫我更新轉檔工具」：[`AGENTS.md` § Updating](AGENTS.md#updating) 會帶它
 pull、重裝相依套件，並摘要你的版本之後 `CHANGELOG.md` 的變更。自己手動：在啟用的 venv 裡
-`git pull --ff-only`，再 `pip install -r requirements.txt`，然後讀 `CHANGELOG.md`。版本號承諾什麼：
+`git pull --ff-only`，再 `pip install -r requirements.txt`，然後讀 `CHANGELOG.md`。當初是下載 ZIP、不是 git clone？那就沒有東西可以 pull：AI 會把新版解壓縮到
+新資料夾，再把你的 `books/`、`output/`、`corpus/`、`cache/`、`.env` 搬過去（同樣寫在
+`AGENTS.md` 那一節），或幫你改成 git clone，之後更新只要一個指令。版本號承諾什麼：
 [`docs/versioning.md`](docs/versioning.md)。
 
 ## 費用

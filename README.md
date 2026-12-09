@@ -174,7 +174,10 @@ it).
 To update, tell your AI agent "幫我更新轉檔工具" / "update the converter": [`AGENTS.md` § Updating](AGENTS.md#updating)
 tells it to pull, reinstall the dependencies and summarise the `CHANGELOG.md` entries since your
 version. By hand, with the venv active: `git pull --ff-only`, then `pip install -r requirements.txt`,
-then read `CHANGELOG.md`. What a version number promises: [`docs/versioning.md`](docs/versioning.md).
+then read `CHANGELOG.md`. Downloaded the ZIP instead of cloning? There is nothing to pull:
+your agent unpacks the new version into a fresh folder and moves your `books/`, `output/`,
+`corpus/`, `cache/` and `.env` over (same section of `AGENTS.md`) — or switches you to a
+`git clone` so later updates are one command. What a version number promises: [`docs/versioning.md`](docs/versioning.md).
 
 ## Cost
 

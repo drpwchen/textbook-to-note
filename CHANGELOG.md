@@ -26,8 +26,10 @@ what is covered, and why a change to default output is a minor version, is in
   (raw.githubusercontent.com) instead, once, same timeout and User-Agent. Offline or any other
   error → silent. On by default (a user who does not know a release exists cannot opt in to
   hearing about it); `T2N_UPDATE_CHECK=0` turns it off and the output is then byte-identical to
-  0.9.0. `AGENTS.md` § Updating tells an agent how to update (pull, reinstall dependencies,
-  summarise this changelog since the installed version). Specs:
+  0.9.0. `AGENTS.md` § Updating tells an agent how to update — `git pull` for a clone; for a ZIP
+  download (no git, nothing to pull) a fresh folder with the user's `books/` `output/` `corpus/`
+  `cache/` `.env` moved over, or a switch to a clone — then reinstall dependencies and
+  summarise this changelog since the installed version. Specs:
   `openspec/changes/archive/update-check/`, `openspec/changes/archive/release-1-hardening/`.
 - **Every command line refuses Python 3.9 in one line.** The `python3` that Apple's
   command-line tools install is 3.9; `pip install -r requirements.txt` succeeded on it and the
