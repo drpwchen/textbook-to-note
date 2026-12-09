@@ -8,7 +8,7 @@ failure mode found by measuring real books, with a deliberate fix and a kill-swi
 The format is based on [Keep a Changelog](https://keepachangelog.com/); this project uses
 loose semantic versioning.
 
-## [Unreleased] — A chapter file starts at its heading line, not at the top of its page
+## [0.9.0] — 2026-12-09 — Chapter files start at their heading line; off-centre two-column pages no longer interleave
 
 ### Changed
 - **`--resplit` / `split_by_bookmarks` cuts a chapter at its heading line.** A bookmark used to
@@ -65,7 +65,7 @@ loose semantic versioning.
     The other ~95 were checked by the metric only.
 
   `T2N_COLUMN_GUTTER_CHECK=0` restores the old output. Spec:
-  `openspec/changes/column-sort-offcentre-gutter/`.
+  `openspec/changes/archive/column-sort-offcentre-gutter/`.
 
 ## [0.8.3] — 2026-11-14 — Failing books held alone with a fix request; `--force` keeps figure links; gap chapters
 
