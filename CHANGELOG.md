@@ -10,6 +10,16 @@ project used loose semantic versioning; from 1.0.0 it follows Semantic Versionin
 what is covered, and why a change to default output is a minor version, is in
 [`docs/versioning.md`](docs/versioning.md).
 
+## [Unreleased]
+
+### Added
+- **A PaddleOCR-VL 1.8 OCR adapter** (`converter/paddleocr_vl_adapter.py`), opt-in through the
+  existing adapter contract: point `SURYA_ADAPTER` / `SURYA_VENV_PY` at it. Default behaviour,
+  routing and `--force-surya` are unchanged. On a 20-page Traditional-Chinese scan set it left
+  0.09% of characters unread (Surya 0.17: 1.74%) with no repeated-garbage pages. With its VLM
+  served by vLLM (`PADDLEOCR_VL_SERVER_URL`, WSL2/Linux) the same 28 pages ran at ~26 pages/min
+  instead of 1.3, with the same accuracy scores. See `docs/surya-adapter.md`.
+
 ## [1.0.1] — 2026-12-09 — A missing package is named in one line, not a traceback
 
 ### Fixed

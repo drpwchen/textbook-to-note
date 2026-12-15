@@ -217,3 +217,21 @@ lines per column was read as six full-width lines and the columns were concatena
 single block — no downstream sort can recover that. The same page redrawn at realistic body
 density (24 tight lines per column) segmented perfectly. If you are validating an adapter,
 use a page that looks like a real one.
+
+## Alternative adapter: PaddleOCR-VL 1.8 (Traditional Chinese)
+
+`converter/paddleocr_vl_adapter.py` satisfies the same contract with PaddleOCR-VL 1.8. Install
+`paddleocr` (with `paddlepaddle-gpu`) in its own venv and point `SURYA_VENV_PY` / `SURYA_ADAPTER`
+at it. It emits one block per page (bbox = the full image, the engine's own reading order), turns
+HTML tables into ` | ` lines and drops figure markers. Without a server it runs the VLM
+in-process (~1.3 pages/min, ~8 GB VRAM). For speed, serve the VLM with vLLM 0.19 (Linux/WSL2) and
+export `PADDLEOCR_VL_SERVER_URL=http://127.0.0.1:8118/v1`:
+
+```bash
+vllm serve <PaddleOCR-VL-1.8 dir> --served-model-name PaddleOCR-VL-1.8-0.9B --trust-remote-code \
+  --max-num-batched-tokens 16384 --no-enable-prefix-caching --mm-processor-cache-gb 0 \
+  --gpu-memory-utilization 0.40 --max-num-seqs 4 --max-model-len 16384 --enforce-eager
+```
+
+Measured on one 8 GB card: ~26 pages/min served vs 1.3 in-process, same text. The engine
+occasionally emits a Simplified glyph inside a Traditional page; the adapter leaves it as read.
