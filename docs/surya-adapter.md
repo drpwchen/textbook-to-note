@@ -230,8 +230,8 @@ export `PADDLEOCR_VL_SERVER_URL=http://127.0.0.1:8118/v1`:
 ```bash
 vllm serve <PaddleOCR-VL-1.8 dir> --served-model-name PaddleOCR-VL-1.8-0.9B --trust-remote-code \
   --max-num-batched-tokens 16384 --no-enable-prefix-caching --mm-processor-cache-gb 0 \
-  --gpu-memory-utilization 0.40 --max-num-seqs 4 --max-model-len 16384 --enforce-eager
+  --gpu-memory-utilization 0.40 --max-num-seqs 4 --max-model-len 16384
 ```
 
-Measured on one 8 GB card: ~26 pages/min served vs 1.3 in-process, same text. The engine
+Measured on one 8 GB card: 20 pages/min over a 28-page set (steady state ~26) served vs 1.3 in-process, same text. Do not add `--enforce-eager`: it cut a full run to 5-8 pages/min. The engine
 occasionally emits a Simplified glyph inside a Traditional page; the adapter leaves it as read.

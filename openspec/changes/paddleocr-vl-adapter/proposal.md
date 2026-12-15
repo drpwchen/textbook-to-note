@@ -6,7 +6,7 @@ Tier 1 (additive, opt-in, default OFF, no routing change).
 
 On a measured 20-page Traditional-Chinese scan set, PaddleOCR-VL 1.8 left 0.09% of characters
 unread against Surya 0.17's 1.74%, with no repeated-garbage pages (Surya: 7 of 20). In-process
-it runs at 1.3 pages/min; with its VLM served by vLLM the same 28 pages ran at ~26 pages/min
+it runs at 1.3 pages/min; with its VLM served by vLLM the same 28 pages ran at 20 pages/min
 with text identical or >98.9% similar page by page, and the same accuracy scores.
 
 ## What changes
