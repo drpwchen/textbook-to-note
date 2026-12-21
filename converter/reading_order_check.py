@@ -1,20 +1,21 @@
-"""reading_order_check.py — do a converted book's two-column pages read one column at a time? Read-only.
+"""reading_order_check.py — do a converted book's multi-column pages read one column at a time? Read-only.
 
-Every other check in this repo looks at characters, pages and chapters. A page whose two columns
+Every other check in this repo looks at characters, pages and chapters. A page whose columns
 come out interleaved line by line (left, right, left, right) has every character right and every
 page marker right, so it passes all of them — the BMJ defect fixed in 0.9.0 was found by a person
 reading the output. This measures reading order directly, from the PDF's own geometry:
 
-  1. On each page of the source PDF, find the text gutter (`convert.find_text_gutter`, the same
-     measurement the converter's gutter check uses). A page with no gutter is not two-column and
-     is not measured.
-  2. Take the column-width lines on each side of it and find each one in that page's section of
+  1. On each page of the source PDF, find the columns of a three-column layout
+     (`convert.find_three_columns`) or else the one text gutter
+     (`convert.find_text_gutter`) — the measurements the converter's own checks use. A page with
+     neither is not multi-column and is not measured.
+  2. Take the column-width lines of each column and find each one in that page's section of
      the converted `full_text.md` (`<!-- page N -->` to the next marker). A line is used only if
      its first `KEY_CHARS` characters, after the converter's own `clean_text()`, occur exactly
      once in the section.
-  3. switch rate = adjacent located lines (in output order) that sit on different sides of the
-     gutter / (located lines − 1). One column after the other gives a few switches per page
-     (one per band); interleaved columns give about one per line.
+  3. switch rate = adjacent located lines (in output order) that sit in different columns /
+     (located lines − 1). One column after the other gives a few switches per page (one per
+     band); interleaved columns give about one per line.
 
 A page is `interleaved` when at least `MIN_LINES` column lines were located and the switch rate
 exceeds `MAX_SWITCH_RATE`. Row-laid tables (whose content stream is row by row, and right) also
@@ -77,7 +78,7 @@ def page_sections(md_text: str) -> dict[int, str]:
 
 def page_order(page, section: str, cv) -> dict | None:
     """Switch rate of one PDF page's column lines as they appear in `section`, or None when the
-    page has no gutter or too few locatable column lines."""
+    page has no gutters or too few locatable column lines."""
     d = page.get_text("dict")
     upright = []
     for blk in d.get("blocks", []):
@@ -92,17 +93,17 @@ def page_order(page, section: str, cv) -> dict | None:
                 bb = ln["bbox"]
                 upright.append((bb[0], bb[1], bb[2], bb[3], txt))
     w, x0 = page.rect.width, page.rect.x0
-    gx = cv.find_text_gutter(upright, w, x0)
-    if gx is None:
-        return None
+    three = cv.find_three_columns(upright, w, x0)
+    if three is not None:
+        sides = zip("LMR", three)
+    else:
+        gx = cv.find_text_gutter(upright, w, x0)
+        if gx is None:
+            return None
+        cols = cv._column_lines(upright, w)
+        sides = (("L", [c for c in cols if c[2] <= gx]), ("R", [c for c in cols if c[0] >= gx]))
     located = []
-    for c in cv._column_lines(upright, w):
-        if c[2] <= gx:
-            side = "L"
-        elif c[0] >= gx:
-            side = "R"
-        else:
-            continue
+    for side, c in ((s, c) for s, lines in sides for c in lines):
         key = _norm(cv.clean_text(c[4]))[:KEY_CHARS]
         if len(key) < KEY_CHARS or key.endswith("-"):
             continue
@@ -119,7 +120,7 @@ def page_order(page, section: str, cv) -> dict | None:
 
 def check_book(pdf_path: str | Path, full_text: str | Path) -> dict:
     """Per-book summary: pages measured, interleaved pages [(page, rate)], and the verdict
-    `interleaved` (at least one page over the line) / `ok` / `unmeasured` (no two-column page)."""
+    `interleaved` (at least one page over the line) / `ok` / `unmeasured` (no multi-column page)."""
     import pymupdf as fitz
     import convert as cv
     sections = page_sections(Path(full_text).read_text(encoding="utf-8", errors="replace"))

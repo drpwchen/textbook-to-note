@@ -97,6 +97,24 @@ r = roc.check_book(pdf, pairs)
 check("pairs: rate ~0.5 is interleaved", r["verdict"] == "interleaved"
       and 0.4 < r["interleaved_pages"][0][1] < 0.6, r)
 
+# Scenario: three columns narrower than a two-column line (openspec column-sort-three-columns)
+pdf3 = tmp / "three.pdf"
+doc3 = fitz.open()
+page3 = doc3.new_page(width=603, height=783)
+C3 = [lines_for(s, 20, 160) for s in "LMR"]
+for x, col in zip((54, 223, 398), C3):
+    for i, t in enumerate(col):
+        page3.insert_text((x, 120 + i * 12), t, fontname="helv", fontsize=9)
+doc3.save(str(pdf3))
+md3 = tmp / "three.md"
+md3.write_text("<!-- page 1 -->\n" + "\n".join(x for row in zip(*C3) for x in row), encoding="utf-8")
+r = roc.check_book(pdf3, md3)
+check("three columns interleaved: page 1 listed", [p for p, _ in r["interleaved_pages"]] == [1], r)
+md3.write_text("<!-- page 1 -->\n" + "\n".join(sum(C3, [])), encoding="utf-8")
+r = roc.check_book(pdf3, md3)
+check("three columns in order: measured and ok",
+      r["pages_measured"] == 1 and r["verdict"] == "ok", r)
+
 # Scenario: single-column page is not measured
 spdf = tmp / "single.pdf"
 S = single_col_pdf(spdf)

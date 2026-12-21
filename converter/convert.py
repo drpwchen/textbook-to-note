@@ -319,9 +319,20 @@ def find_text_gutter(items: list, page_w: float, page_x0: float = 0.0) -> float 
     if page_w <= 0:
         return None
     cols = _column_lines(items, page_w)
+    gx = _clear_strip(cols, *(page_x0 + f * page_w for f in COLUMN_GUTTER_SEARCH))
+    if gx is None:
+        return None
+    if (sum(1 for c in cols if c[2] <= gx) < COLUMN_GUTTER_MIN_SIDE
+            or sum(1 for c in cols if c[0] >= gx) < COLUMN_GUTTER_MIN_SIDE):
+        return None
+    return gx
+
+
+def _clear_strip(cols: list, lo: float, hi: float) -> float | None:
+    """Midpoint of the widest strip in [lo, hi] that the fewest `cols` cross, or None when too
+    many cross it or it is too narrow."""
     if not cols:
         return None
-    lo, hi = (page_x0 + f * page_w for f in COLUMN_GUTTER_SEARCH)
     edges = sorted({lo, hi, *(e for c in cols for e in (c[0], c[2]) if lo < e < hi)})
     spans = []  # (a, b, crossers) per open interval
     for a, b in zip(edges, edges[1:]):
@@ -339,11 +350,7 @@ def find_text_gutter(items: list, page_w: float, page_x0: float = 0.0) -> float 
             run = None
     if best[1] - best[0] < COLUMN_GUTTER_MIN_PT:
         return None
-    gx = (best[0] + best[1]) / 2.0
-    if (sum(1 for c in cols if c[2] <= gx) < COLUMN_GUTTER_MIN_SIDE
-            or sum(1 for c in cols if c[0] >= gx) < COLUMN_GUTTER_MIN_SIDE):
-        return None
-    return gx
+    return (best[0] + best[1]) / 2.0
 
 
 def centre_split_misfiles(items: list, page_w: float, page_x0: float = 0.0) -> bool:
@@ -365,13 +372,132 @@ def centre_split_misfiles(items: list, page_w: float, page_x0: float = 0.0) -> b
     return n >= COLUMN_GUTTER_MISFILED_MIN
 
 
+# --- Three-column check (openspec change column-sort-three-columns) ---
+# On a three-column page the middle column contains the page centre, so the centre split files
+# its lines as full-width separators and the output alternates left, middle, right. Those columns
+# are ~0.28 of the width, mostly under COLUMN_GUTTER_LINE_FRAC, so the check above cannot see
+# them. Same remedy, same kill-switch: decline the page, never re-sort it — and only when the
+# content stream really does jump between the columns less often than the sorted text.
+COLUMN3_LINE_FRAC = (0.15, 0.33)                # width of a line in a three-column layout
+COLUMN3_SEARCH = ((0.25, 0.48), (0.52, 0.78))   # where each gutter may be
+COLUMN3_MIN_SIDE = 5                            # lines needed in each of the three columns
+COLUMN3_CUTS = 10                               # a table may close the gutters on part of the
+                                                # page: also try above/below each tenth of it
+
+
+def find_three_columns(items: list, page_w: float, page_x0: float = 0.0) -> tuple | None:
+    """(left, middle, right) lines of a three-column layout, or None. `items` are upright
+    `(x0, y0, x1, y1, text)` lines; every line returned lies entirely inside its column."""
+    lo, hi = COLUMN3_LINE_FRAC
+    cols = [it for it in items if lo * page_w <= it[2] - it[0] <= hi * page_w]
+    if page_w <= 0 or len(cols) < 3 * COLUMN3_MIN_SIDE:
+        return None
+    gutters = []
+    for a, b in COLUMN3_SEARCH:
+        g = _clear_strip(cols, page_x0 + a * page_w, page_x0 + b * page_w)
+        if g is None:
+            return None
+        gutters.append(g)
+    g1, g2 = gutters
+    out = ([c for c in cols if c[2] <= g1],
+           [c for c in cols if c[0] >= g1 and c[2] <= g2],
+           [c for c in cols if c[0] >= g2])
+    return out if min(map(len, out)) >= COLUMN3_MIN_SIDE else None
+
+
+def find_three_columns_in_part(items: list, page_w: float, page_x0: float = 0.0) -> tuple | None:
+    """find_three_columns() on the whole page, else on the part above or below a horizontal cut
+    (the part whose three columns hold the most lines)."""
+    whole = find_three_columns(items, page_w, page_x0)
+    if whole is not None or not items:
+        return whole
+    top, bottom = min(it[1] for it in items), max(it[3] for it in items)
+    best, best_n = None, 0
+    for k in range(1, COLUMN3_CUTS):
+        y = top + (bottom - top) * k / COLUMN3_CUTS
+        for part in ([it for it in items if it[3] <= y], [it for it in items if it[1] >= y]):
+            found = find_three_columns(part, page_w, page_x0)
+            n = sum(map(len, found)) if found else 0
+            if n > best_n:
+                best, best_n = found, n
+    return best
+
+
+def prose_right_first(items: list, skip: set, page_w: float, page_x0: float = 0.0) -> bool:
+    """True when the column lines of `items` (stream order; ids in `skip` ignored) form two-column
+    prose whose right column comes first in the stream."""
+    center, tol = page_x0 + page_w / 2.0, page_w * COLUMN_TOL_FRAC
+    prose = [(i, c) for i, c in enumerate(items)
+             if id(c) not in skip and _column_lines([c], page_w)]
+    lefts = [(i, c) for i, c in prose if c[2] <= center + tol]
+    rights = [(i, c) for i, c in prose if c[0] >= center - tol]
+    if min(len(lefts), len(rights)) < COLUMN_GUTTER_MIN_SIDE:
+        return False
+    beside = [i < j for i, a in lefts for j, b in rights if a[1] < b[3] and b[1] < a[3]]
+    return sum(beside) * 2 < len(beside)
+
+
+def _column_switches(seq: list, columns: tuple) -> int:
+    """Adjacent lines of `seq` that sit in different `columns` (other lines are skipped)."""
+    side = {id(c): k for k, column in enumerate(columns) for c in column}
+    ks = [side[id(it)] for it in seq if id(it) in side]
+    return sum(1 for a, b in zip(ks, ks[1:]) if a != b)
+
+
+def three_column_block_in_stream_order(items: list, lines: list, ordered: list, page_w: float,
+                                       page_x0: float = 0.0) -> list | None:
+    """`ordered` with the three-column block above or below two-column prose put back into the
+    order of `lines` (all lines, stream order), or None when there is no such block. For a page
+    whose stream has the block right but the prose right column first."""
+    columns = find_three_columns_in_part(items, page_w, page_x0)
+    if columns is None or not prose_right_first(items, {id(c) for col in columns for c in col},
+                                                page_w, page_x0):
+        return None
+    center, tol = page_x0 + page_w / 2.0, page_w * COLUMN_TOL_FRAC
+    prose = [c for c in _column_lines(items, page_w)
+             if c[2] - c[0] > COLUMN3_LINE_FRAC[1] * page_w
+             and (c[2] <= center + tol or c[0] >= center - tol)]
+    if not prose:
+        return None
+    low, high = max(c[3] for c in prose), min(c[1] for c in prose)
+    for below in (True, False):
+        block = [it for it in lines if (it[1] >= low if below else it[3] <= high)]
+        ids = {id(it) for it in block}
+        found = find_three_columns([it for it in items if id(it) in ids], page_w, page_x0)
+        if found and _column_switches(block, found) < _column_switches(ordered, found):
+            rest = [it for it in ordered if id(it) not in ids]
+            return rest + block if below else block + rest
+    return None
+
+
+def centre_split_misfiles_three(items: list, ordered: list, page_w: float,
+                                page_x0: float = 0.0) -> bool:
+    """True when three columns are found, the page-centre split files a middle-column line as
+    full-width while a line of another column sits beside it, and `items` (the content stream
+    order) switches column less often than `ordered` (the centre split's order). Not when the page
+    also holds two-column prose the stream lists right column first: the sort reads that right."""
+    columns = find_three_columns_in_part(items, page_w, page_x0)
+    if columns is None:
+        return False
+    left, middle, right = columns
+    center, tol = page_x0 + page_w / 2.0, page_w * COLUMN_TOL_FRAC
+    if not any(c[0] < center - tol and c[2] > center + tol
+               and any(o[1] < c[3] and c[1] < o[3] for o in left + right)
+               for c in middle):
+        return False
+    if prose_right_first(items, {id(c) for col in columns for c in col}, page_w, page_x0):
+        return False
+    return _column_switches(items, columns) < _column_switches(ordered, columns)
+
+
 def column_sorted_text(page) -> str | None:
     """Return page text reordered into two-column reading order, or None when the page is
     single-column / ambiguous (caller then falls back to plain get_text() → byte-identical to
     the pre-change behavior). Operates at dict-mode line granularity: fitz merges same-baseline
     left+right text at the block level, so lines are the reliable unit for column separation.
-    Also None when the centre split is accepted but an off-centre gutter shows it misfiles
-    column lines (see centre_split_misfiles()).
+    Also None when the centre split is accepted but an off-centre gutter or a three-column
+    layout shows it misfiles column lines (see centre_split_misfiles() and
+    centre_split_misfiles_three()).
     """
     if os.environ.get("T2N_COLUMN_SORT", "1") == "0":
         return None
@@ -396,9 +522,13 @@ def column_sorted_text(page) -> str | None:
     ordered = column_order_boxes(lines, page.rect.width, page.rect.x0)
     if ordered is None:
         return None
-    if column_gutter_check_enabled() and centre_split_misfiles(upright, page.rect.width,
-                                                               page.rect.x0):
-        return None
+    if column_gutter_check_enabled():
+        geom = (upright, page.rect.width, page.rect.x0)
+        if centre_split_misfiles(*geom) or centre_split_misfiles_three(upright, ordered,
+                                                                       *geom[1:]):
+            return None
+        ordered = three_column_block_in_stream_order(upright, lines, ordered,
+                                                     *geom[1:]) or ordered
     return "\n".join(l[4] for l in ordered)
 
 

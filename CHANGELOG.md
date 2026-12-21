@@ -20,6 +20,24 @@ what is covered, and why a change to default output is a minor version, is in
   served by vLLM (`PADDLEOCR_VL_SERVER_URL`, WSL2/Linux) the same 28 pages ran at 20 pages/min
   (steady state ~26) instead of 1.3, with the same accuracy scores. See `docs/surya-adapter.md`.
 
+### Fixed
+- **Three-column pages came out with their columns interleaved.** The column sort splits a page
+  at its centre; on a three-column page the centre runs through the middle column, so every line
+  of it was treated as a full-width heading and the text alternated left, middle, right. The
+  off-centre gutter check of 0.9.0 looks for one gutter and does not see this layout. The
+  converter now looks for three columns (also above or below a wide table) and, when the PDF's
+  own text order jumps between them less than the sorted text does, keeps the PDF's order (for
+  the whole page, or only for a three-column block next to two-column prose the PDF stores
+  right column first). Two
+  measured books: 529 of 1,368 pages and 78 of 309 pages change; characters are identical, only
+  their order differs. Books already converted need re-converting to benefit.
+  `T2N_COLUMN_GUTTER_CHECK=0` restores the old output. Still not handled: a reference-list tail
+  with fewer than 5 lines per column, one text column beside a wide table, and column order in
+  PDFs that store the right column first (each column now reads whole, in that stored order).
+- **`reading_order_check.py` missed most interleaved three-column pages** (it reported 47 and 9
+  pages in those two books) because it only measured two-column gutters. It now measures three
+  columns as well, so `--batch-dir` triage may mark more already-converted books `REVIEW`.
+
 ## [1.0.1] — 2026-12-09 — A missing package is named in one line, not a traceback
 
 ### Fixed

@@ -46,8 +46,8 @@ makes yesterday's p90 flag half the shelf again.
 
 **Reading order.** Every other signal looks at characters, tables or chapters; a page whose two
 columns come out interleaved line by line passes all of them. For an entry that names its `pdf`,
-triage runs `reading_order_check.py`: on each two-column page (measured gutter) it locates the
-column lines in the page's `full_text.md` section and counts how often consecutive ones switch
+triage runs `reading_order_check.py`: on each two- or three-column page (measured
+gutters) it locates the column lines in the page's `full_text.md` section and counts how often consecutive ones switch
 sides. A rate above 0.30 is an interleaved page; one such page makes the book `REVIEW`, with the
 pages named. Row-laid tables also switch sides every row, so read the page before acting. On its
 own: `python converter/reading_order_check.py BOOK.pdf full_text.md [--json OUT]`.
