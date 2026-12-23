@@ -16,7 +16,8 @@ dependencies = [
     "pdfplumber>=0.10",
     "Pillow>=10.0",
     "numpy>=1.24",
-    # Intel Macs: cryptography 49+ has no x86_64 macOS wheel (see requirements.txt)
+    # Intel Macs: cryptography 49+ and pymupdf 2+ have no x86_64 macOS wheel (see requirements.txt)
+    'pymupdf<2; sys_platform == "darwin" and platform_machine == "x86_64"',
     'cryptography>=36,<49; sys_platform == "darwin" and platform_machine == "x86_64"',
 ]
 

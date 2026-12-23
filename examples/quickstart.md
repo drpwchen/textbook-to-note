@@ -53,11 +53,13 @@ With the venv active, `python` is the venv's Python on every OS, so the steps be
 ### Intel Mac
 
 Use the macOS / Linux commands above, with a Python from
-[python.org](https://www.python.org/downloads/). cryptography 49 and later (pulled in by
-`pdfplumber`) has no ready-made package for Intel Macs, so `requirements.txt` keeps it below 49
-there and nothing has to be compiled. Checked against the package index on 2026-12-24 for
+[python.org](https://www.python.org/downloads/). Two dependencies no longer publish a
+ready-made package for Intel Macs: cryptography 49 and later (pulled in by `pdfplumber`) and
+`pymupdf` 2.0 and later. `requirements.txt` keeps them below those versions there, so nothing
+has to be compiled. Checked against the package index on 2026-12-24 for
 Python 3.10–3.15 targeting macOS 10.15 and later; the install has not yet been tried on an
-Intel Mac. If `pip` starts building `cryptography` (messages about Rust or OpenSSL), your copy
+Intel Mac. With `pip install -e .`, add `--prefer-binary`; with `uv pip install`, add
+`--only-binary :all:` to `-r requirements.txt`. If `pip` starts building `cryptography` or `pymupdf` (long compiler output), your copy
 is older than this fix: update it (`git pull --ff-only`) and run `pip install -r requirements.txt`
 again. The older cryptography has published advisories in certificate verification and PKCS#7
 decryption; this pipeline reaches it only through `pdfminer.six`, to open encrypted PDFs.
@@ -245,10 +247,11 @@ venv 啟用後，每個作業系統上的 `python` 都是 venv 裡的 Python，�
 #### Intel Mac
 
 照上面 macOS／Linux 的指令做，Python 用 [python.org](https://www.python.org/downloads/) 裝的。
-`pdfplumber` 會帶進 `cryptography`，它從 49 版起不再提供 Intel Mac 的現成安裝檔，所以
-`requirements.txt` 在 Intel Mac 上限制在 49 以下，不需要編譯任何東西。這是 2026-12-24 查套件索引的結果
-（Python 3.10–3.15、macOS 10.15 以上），==尚未在 Intel Mac 上實際安裝過==。如果 `pip` 開始編譯
-`cryptography`（出現 Rust 或 OpenSSL 的訊息），表示你的版本比這個修正舊：先更新（`git pull --ff-only`），
+有兩個相依套件不再提供 Intel Mac 的現成安裝檔：`pdfplumber` 帶進的 `cryptography`（49 版起），以及
+`pymupdf`（2.0 版起）。`requirements.txt` 在 Intel Mac 上把它們限制在這兩個版本以下，不需要編譯任何東西。這是 2026-12-24 查套件索引的結果
+（Python 3.10–3.15、macOS 10.15 以上），==尚未在 Intel Mac 上實際安裝過==。改用 `pip install -e .` 時加
+`--prefer-binary`；用 `uv pip install -r requirements.txt` 時加 `--only-binary :all:`。如果 `pip` 開始編譯
+`cryptography` 或 `pymupdf`（跑出一大串編譯訊息），表示你的版本比這個修正舊：先更新（`git pull --ff-only`），
 再跑一次 `pip install -r requirements.txt`。較舊的 cryptography 有已公告的憑證驗證與 PKCS#7 解密弱點；
 本 pipeline 只經由 `pdfminer.six` 用它開啟加密的 PDF。
 

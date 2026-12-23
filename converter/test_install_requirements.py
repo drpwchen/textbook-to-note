@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Install requirements: Intel Macs must never be offered a cryptography without a wheel.
+"""Install requirements: Intel Macs must never be offered a release without a wheel.
 
 cryptography 49 and later publish no x86_64 macOS wheel, so an installer that takes the newest
-release compiles it from source (and fails without Rust + OpenSSL). Checks requirements.txt and
-pyproject.toml, offline.
+release compiles it from source (and fails without Rust + OpenSSL). pymupdf 2.0 and later
+publish none either. Checks requirements.txt and pyproject.toml, offline.
 
 Run: python test_install_requirements.py
 """
@@ -59,6 +59,15 @@ def main():
         check(f"{name}: allows 48.0.1", req.specifier.contains("48.0.1"))
         for too_new in ("49.0.0", "51.0.1"):
             check(f"{name}: excludes {too_new}", not req.specifier.contains(too_new))
+    # pymupdf 2.0 and later publish no x86_64 macOS wheel either
+    for name, lines in (("requirements.txt", listed), ("pyproject.toml", pyproject_dependencies())):
+        for machine, label, expected in (("x86_64", "an Intel Mac", False), ("arm64", "Apple silicon", True)):
+            mupdf = [r for r in map(Requirement, lines) if r.name == "pymupdf"
+                     and (r.marker is None or r.marker.evaluate(env("darwin", machine)))]
+            check(f"{name}: pymupdf 1.28.2 installable on {label}",
+                  bool(mupdf) and all(r.specifier.contains("1.28.2") for r in mupdf))
+            check(f"{name}: pymupdf 2.3 {'allowed' if expected else 'excluded'} on {label}",
+                  bool(mupdf) and all(r.specifier.contains("2.3") for r in mupdf) is expected)
     check("requirements.txt and pyproject.toml list the same packages",
           {str(Requirement(x)) for x in listed} == {str(Requirement(x)) for x in pyproject_dependencies()})
     print("FAIL: %d" % len(FAILED) if FAILED else "all install-requirement checks passed")

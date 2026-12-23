@@ -83,8 +83,8 @@ source .venv/bin/activate        # Windows PowerShell: .venv\Scripts\Activate.ps
 pip install -r requirements.txt
 ```
 
-Intel Mac: the same commands (`requirements.txt` holds `cryptography` below 49 there, so nothing
-is compiled). Windows: do not get Python through `uv` — it is unsigned and Smart App Control
+Intel Mac: the same commands (`requirements.txt` holds `cryptography` below 49 and `pymupdf` below 2
+there, so nothing is compiled). Windows: do not get Python through `uv` — it is unsigned and Smart App Control
 blocks it; use [python.org](https://www.python.org/downloads/windows/). Details:
 [`examples/quickstart.md`](examples/quickstart.md#intel-mac).
 
