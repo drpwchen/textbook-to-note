@@ -144,7 +144,8 @@ shared/       環境變數驅動的設定（config.py）
 - Python 3.10+，裝在虛擬環境裡：`python3 -m venv .venv`（Windows：`py -m venv .venv`），啟用後再 `pip install -r requirements.txt`（或 `pip install -e .`，會多出 `t2n-convert` / `t2n-post-convert` 指令）。Homebrew 的 Python 與新版 Debian／Ubuntu 會擋下裝到系統的 `pip install`（PEP 668）；逐步做法見 [`examples/quickstart.md`](examples/quickstart.md)
 - **純 CPU 是一等公民路徑**（數位原生 PDF，最常見的情況），不需要 GPU
 - 選用（處理掃描書的 OCR 階梯與語意搜尋）：NVIDIA GPU 或 Apple Silicon + [Surya OCR](https://github.com/VikParuchuri/surya)、[ollama](https://ollama.com) 加小視覺模型與 `qwen3-embedding:0.6b` embeddings，全部本機執行，資料不出你的電腦。抽圖與其 QC 閘門完全不需要這些（0.7.1 起為純計算）。見 [`docs/ocr-ladder.md`](docs/ocr-ladder.md) 的硬體分級表
-- CI 在 Windows、macOS、Linux 上用 Python 3.10 與 3.12 跑測試，並在三個系統上從全新 checkout 跑 quickstart；另有一個 Windows job 用 cp1252 主控台（不開 UTF-8 模式）跑。Windows 特有的坑都在程式碼裡處理掉了（cp950 subprocess 解碼、路徑操作）
+- Intel Mac 用同樣的指令安裝，見 [Intel Mac](examples/quickstart.md#intel-mac-1)（尚未在實機上試過）。Windows 的智慧型應用程式控制若擋下 Python（`uv` 下載的那份沒有簽章），改裝 [python.org](https://www.python.org/downloads/windows/) 的版本：[說明](examples/quickstart.md#windows出現應用程式控制原則已封鎖此檔案)
+- CI 在 Windows、macOS、Linux 上用 Python 3.10 與 3.12 跑測試，並在這三個系統外加 Intel Mac runner 上從全新 checkout 跑 quickstart；另有一個 Windows job 用 cp1252 主控台（不開 UTF-8 模式）跑。Windows 特有的坑都在程式碼裡處理掉了（cp950 subprocess 解碼、路徑操作）
 
 ## 更新
 

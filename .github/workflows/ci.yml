@@ -66,6 +66,7 @@ jobs:
           python test_docling_tables.py
           python test_release_hardening.py
           python test_update_check.py
+          python test_install_requirements.py
       - name: Run figures contract tests
         shell: bash
         working-directory: figures
@@ -83,7 +84,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # macos-latest is Apple silicon; macos-15-intel is the Intel Mac (GitHub retires it
+        # on 2027-11-29, actions/runner-images#15456)
+        os: [ubuntu-latest, windows-latest, macos-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
     env:
       T2N_UPDATE_CHECK: "0"
@@ -104,7 +107,12 @@ jobs:
             python3 -m venv .venv
             source .venv/bin/activate
           fi
-          pip install -r requirements.txt
+          python -c "import platform, sys; print(sys.platform, platform.machine(), sys.version)"
+          pip install -r requirements.txt 2>&1 | tee "$RUNNER_TEMP/pip.log"
+          # ready-made wheels only: a user's machine has no compiler
+          if grep -E "\.tar\.gz|Building wheel" "$RUNNER_TEMP/pip.log"; then
+            echo "a dependency was built from source"; exit 1
+          fi
           awk '/^## 2 ·/{on=1} /^## 4 ·/{on=0} on && /^```bash/{inb=1; next} inb && /^```/{inb=0; next} on && inb' \
             examples/quickstart.md | tr -d '\r' > "$RUNNER_TEMP/quickstart.sh"
           cat "$RUNNER_TEMP/quickstart.sh"

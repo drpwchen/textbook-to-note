@@ -1,10 +1,15 @@
 # Core converter dependencies
+# Never compile a package when an older release has a ready-made wheel.
+--prefer-binary
 pymupdf>=1.25,<3     # imported as `pymupdf` — PDF text/image/bookmark extraction. Floor: the test
                      # suite passes from 1.25.0 (1.24.x fails one run-in-glossary check); ceiling:
                      # a 3.x may drop the API this code uses
 pdfplumber>=0.10      # table extraction from PDF pages
 Pillow>=10.0          # image mode conversion / inversion (scan_fix_negatives.py)
 numpy>=1.24           # image histogram checks (scan_fix_negatives.py)
+# Intel Macs only (pulled in by pdfplumber): cryptography 49+ ships no x86_64 macOS wheel and
+# would be compiled from source, which fails without a Rust toolchain.
+cryptography>=36,<49; sys_platform == "darwin" and platform_machine == "x86_64"
 
 # Optional extras — listed as COMMENTS on purpose: `pip install -r requirements.txt`
 # does NOT install any of them. Install by hand only if you use the matching feature.

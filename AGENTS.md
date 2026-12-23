@@ -83,6 +83,11 @@ source .venv/bin/activate        # Windows PowerShell: .venv\Scripts\Activate.ps
 pip install -r requirements.txt
 ```
 
+Intel Mac: the same commands (`requirements.txt` holds `cryptography` below 49 there, so nothing
+is compiled). Windows: do not get Python through `uv` — it is unsigned and Smart App Control
+blocks it; use [python.org](https://www.python.org/downloads/windows/). Details:
+[`examples/quickstart.md`](examples/quickstart.md#intel-mac).
+
 On Debian/Ubuntu `python3 -m venv` needs `sudo apt install python3-venv`. With the venv active,
 `python` is the venv's interpreter on every OS; the commands below assume it is active.
 (`pip install -e .` from the clone does the same and also puts `t2n-convert`,

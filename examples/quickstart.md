@@ -50,6 +50,32 @@ run `Activate.ps1`, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` on
 With the venv active, `python` is the venv's Python on every OS, so the steps below say
 `python`. Every command from here on works unchanged in bash, zsh and PowerShell.
 
+### Intel Mac
+
+Use the macOS / Linux commands above, with a Python from
+[python.org](https://www.python.org/downloads/). cryptography 49 and later (pulled in by
+`pdfplumber`) has no ready-made package for Intel Macs, so `requirements.txt` keeps it below 49
+there and nothing has to be compiled. Checked against the package index on 2026-12-24 for
+Python 3.10–3.15 targeting macOS 10.15 and later; the install has not yet been tried on an
+Intel Mac. If `pip` starts building `cryptography` (messages about Rust or OpenSSL), your copy
+is older than this fix: update it (`git pull --ff-only`) and run `pip install -r requirements.txt`
+again. The older cryptography has published advisories in certificate verification and PKCS#7
+decryption; this pipeline reaches it only through `pdfminer.six`, to open encrypted PDFs.
+
+### Windows: "An Application Control policy has blocked this file"
+
+Windows 11 Smart App Control blocks unsigned programs it does not recognise, and there is no
+per-app exception
+([Microsoft](https://support.microsoft.com/en-us/topic/what-is-smart-app-control-285ea03d-fa88-4d56-882e-6698afdb7003)).
+The Python that `uv` downloads is not signed
+([astral-sh/uv#22869](https://github.com/astral-sh/uv/issues/22869), open on 2026-12-24).
+Install Python from [python.org](https://www.python.org/downloads/windows/) instead: on
+2026-12-24 the `python.exe` and `_ctypes.pyd` of its 3.12 and 3.14 carried a valid Python
+Software Foundation signature (`Get-AuthenticodeSignature`). Then delete the `.venv` folder and
+create it again with that Python: `py -0p` lists the installed ones with their paths (do not pick
+one under `uv\python`), and `py -V:3.14 -m venv .venv` picks 3.14. The block itself was not
+reproduced here (Smart App Control was off on the test machine).
+
 ## 2 · Convert the sample PDF (≈1 s)
 
 ```bash
@@ -215,6 +241,27 @@ Git Bash 的 activate 那行改成 `source .venv/Scripts/activate`。PowerShell 
 
 venv 啟用後，每個作業系統上的 `python` 都是 venv 裡的 Python，所以以下步驟都寫 `python`；
 從這裡開始的每條指令在 bash、zsh、PowerShell 都能原樣貼上。
+
+#### Intel Mac
+
+照上面 macOS／Linux 的指令做，Python 用 [python.org](https://www.python.org/downloads/) 裝的。
+`pdfplumber` 會帶進 `cryptography`，它從 49 版起不再提供 Intel Mac 的現成安裝檔，所以
+`requirements.txt` 在 Intel Mac 上限制在 49 以下，不需要編譯任何東西。這是 2026-12-24 查套件索引的結果
+（Python 3.10–3.15、macOS 10.15 以上），==尚未在 Intel Mac 上實際安裝過==。如果 `pip` 開始編譯
+`cryptography`（出現 Rust 或 OpenSSL 的訊息），表示你的版本比這個修正舊：先更新（`git pull --ff-only`），
+再跑一次 `pip install -r requirements.txt`。較舊的 cryptography 有已公告的憑證驗證與 PKCS#7 解密弱點；
+本 pipeline 只經由 `pdfminer.six` 用它開啟加密的 PDF。
+
+#### Windows：出現「應用程式控制原則已封鎖此檔案」
+
+Windows 11 的智慧型應用程式控制會擋下它不認得的未簽章程式，而且不能只對某個程式放行
+（[Microsoft 說明](https://support.microsoft.com/en-us/topic/what-is-smart-app-control-285ea03d-fa88-4d56-882e-6698afdb7003)）。
+`uv` 下載的 Python 沒有簽章（[astral-sh/uv#22869](https://github.com/astral-sh/uv/issues/22869)，
+2026-12-24 仍未解決）。請改裝 [python.org](https://www.python.org/downloads/windows/) 的 Python：
+2026-12-24 查它的 3.12 與 3.14，`python.exe` 和 `_ctypes.pyd` 都有效簽署為 Python Software Foundation
+（`Get-AuthenticodeSignature`）。裝好後刪掉 `.venv` 資料夾，用那個 Python 重建：`py -0p` 會列出已安裝的
+Python 和路徑（不要選路徑在 `uv\python` 底下的），`py -V:3.14 -m venv .venv` 指定用 3.14。
+封鎖本身沒有在這裡重現（測試機的智慧型應用程式控制是關閉的）。
 
 ### 2 · 轉換範例 PDF（約 1 秒）
 

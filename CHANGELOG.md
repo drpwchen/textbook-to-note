@@ -21,6 +21,16 @@ what is covered, and why a change to default output is a minor version, is in
   (steady state ~26) instead of 1.3, with the same accuracy scores. See `docs/surya-adapter.md`.
 
 ### Fixed
+- **Installing on an Intel Mac failed while compiling `cryptography`.** `pdfplumber` pulls it in
+  through `pdfminer.six`, and cryptography 49 and later publish no x86_64 macOS wheel. On Intel
+  Macs it is now held below 49 (`requirements.txt` and `pyproject.toml`), and `requirements.txt`
+  asks pip to prefer a ready-made wheel over a newer source release. Other platforms are not
+  affected. 48.0.x has advisories fixed only in 49 and 50 (certificate path verification, PKCS#7
+  decryption); the pipeline uses cryptography only to open encrypted PDFs.
+- The quickstart CI job now also runs on an Intel Mac (`macos-15-intel`) and fails if a
+  dependency is built from source.
+- Install notes for Intel Macs, and for Windows Smart App Control blocking the unsigned Python
+  that `uv` downloads.
 - **Three-column pages came out with their columns interleaved.** The column sort splits a page
   at its centre; on a three-column page the centre runs through the middle column, so every line
   of it was treated as a full-width heading and the text alternated left, middle, right. The
