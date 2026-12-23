@@ -97,7 +97,8 @@ else:
 DEP_LINE = ("textbook-to-note: missing package(s): pymupdf, pdfplumber, Pillow, numpy - run: "
             "pip install -r requirements.txt (inside the tool's venv; AGENTS.md Step 2)")
 req = (ROOT / "requirements.txt").read_text(encoding="utf-8")
-pip_names = re.findall(r"(?m)^([A-Za-z][A-Za-z0-9_.-]*)\s*[<>=]", req)
+# lines with a ";" marker are per-platform version caps, not part of the core set
+pip_names = re.findall(r"(?m)^([A-Za-z][A-Za-z0-9_.-]*)\s*[<>=][^;#\n]*(?:#.*)?$", req)
 for rel in CLIS:
     text = (ROOT / rel).read_text(encoding="utf-8")
     m = re.search(r"_missing = \[_p for _m, _p in \((.*?)\) if", text, re.S)
