@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/drpwchen/textbook-to-note/actions/workflows/ci.yml/badge.svg)](https://github.com/drpwchen/textbook-to-note/actions/workflows/ci.yml)
 
-Turn your own PDF textbooks into an AI-searchable knowledge base and structured, fully-cited notes — figures included. A local-first pipeline that spends (almost) zero LLM tokens on the heavy lifting and reserves the frontier model for the one thing it's uniquely good at: synthesizing a note you can actually learn from.
+Turn your own PDF textbooks into an AI-searchable knowledge base and structured, fully-cited notes — figures included. A local-first pipeline that spends (almost) zero LLM tokens on the heavy lifting and reserves the frontier model for what needs judgment: comparing a sample of pages with their text, and synthesizing a note you can actually learn from.
 
 **[繁體中文說明，含沒寫過程式也能照做的步驟 → README.zh-TW.md](README.zh-TW.md#第一次用從零到第一份筆記)**
 
@@ -77,7 +77,7 @@ Claude asks before it runs a command or writes a file; read it and choose "Yes".
 1. Converts the PDF to text.
 2. Compares about 20 pages with their images, more when it finds bad ones. Text can look normal and still not be what is printed; only the image shows it.
 3. Finds how far bad pages go, redoes them another way and looks again, until they are right. Pages that cannot be saved are emptied and say so, so that no garbage gets into the library.
-4. Puts the book into the library (`corpus` in the tool folder) and tells you how many pages it has, how many were looked at, which are in doubt, which were sent to Anthropic, and how to ask the book a question.
+4. Puts the book into the library (`corpus` in the tool folder) and tells you how many pages it has, how many were looked at, which are in doubt, what was sent to Anthropic (page images and text), and how to ask the book a question.
 
 It is a sample, not every page: a few scattered bad pages can still be missed.
 
@@ -220,7 +220,7 @@ This pipeline treats each of those as a distinct engineering problem with a deli
 
 ## Philosophy
 
-- **Local-first, token-frugal** — the expensive AI is reserved for synthesis, never mechanical page-by-page reading.
+- **Local-first, token-frugal** — the expensive AI is reserved for checking pages and for synthesis; extracting the text is left to programs on your computer wherever they can do it.
 - **Deterministic gates over AI vibes** — every figure crop and OCR page passes rule-based QC before an AI is allowed to judge it, and thresholds are *never* tuned just to make a failing case pass.
 - **Citations or it didn't happen** — every claim traces to book + chapter; AI-inferred additions are flagged.
 
@@ -254,7 +254,7 @@ A table of contents is too coarse (one topic spans many chapters); manual tags d
 
 ### 3 · Retrieve — find the right book among dozens
 
-Cross-book search runs on the same engine as its sibling project [**ask-your-library**](https://github.com/drpwchen/ask-your-library) — local LanceDB + `qwen3-embedding:0.6b` embeddings (its default for textbook corpora), nothing leaves your machine. On top of plain similarity we add **source weighting**: boost your most-trusted references (exam-designated texts, official society textbooks) and down-weight by edition age, so on any topic the AI reaches for the source *you* trust first.
+Cross-book search runs on the same engine as its sibling project [**ask-your-library**](https://github.com/drpwchen/ask-your-library) — local LanceDB + `qwen3-embedding:0.6b` embeddings (its default for textbook corpora). The search itself sends nothing; the passages Claude reads from the results are sent to Anthropic. On top of plain similarity we add **source weighting**: boost your most-trusted references (exam-designated texts, official society textbooks) and down-weight by edition age, so on any topic the AI reaches for the source *you* trust first.
 
 ### 4 · Write — a note-writing algorithm, not a prompt
 
@@ -320,7 +320,7 @@ shared/       env-driven configuration (config.py)
 
 - Python 3.10+ in a virtual environment: `python3 -m venv .venv` (Windows: `py -m venv .venv`), activate it, then `pip install -r requirements.txt` (or `pip install -e .` for the `t2n-convert` / `t2n-post-convert` commands). Homebrew's Python and current Debian/Ubuntu refuse a system-wide `pip install` (PEP 668); the step-by-step version is in [`examples/quickstart.md`](examples/quickstart.md)
 - **CPU-only is a first-class path** for born-digital PDFs (the common case) — no GPU needed
-- Optional, for scanned books (OCR ladder) and semantic search: an NVIDIA GPU or Apple Silicon + [Surya OCR](https://github.com/VikParuchuri/surya), [ollama](https://ollama.com) with a small vision model and `qwen3-embedding:0.6b` for embeddings — all local, nothing leaves your machine. Figure extraction and its QC gate need none of this (pure computation since 0.7.1). See the hardware-tier table in [`docs/ocr-ladder.md`](docs/ocr-ladder.md).
+- Optional, for scanned books (OCR ladder) and semantic search: an NVIDIA GPU or Apple Silicon + [Surya OCR](https://github.com/VikParuchuri/surya), [ollama](https://ollama.com) with a small vision model and `qwen3-embedding:0.6b` for embeddings — all run locally and send nothing themselves. The images and text that Claude opens afterwards, to check a book or to answer from it, are sent to Anthropic. Figure extraction and its QC gate need none of this (pure computation since 0.7.1). See the hardware-tier table in [`docs/ocr-ladder.md`](docs/ocr-ladder.md).
 - Intel Macs install with the same commands; see [Intel Mac](examples/quickstart.md#intel-mac) (not yet tried on a real one). On Windows, if Smart App Control blocks Python (the one `uv` downloads is unsigned), install it from [python.org](https://www.python.org/downloads/windows/): [details](examples/quickstart.md#windows-an-application-control-policy-has-blocked-this-file)
 - CI runs the test suite on Windows, macOS and Linux with Python 3.10 and 3.12, and the quickstart from a fresh checkout on all three plus an Intel Mac runner; one Windows job runs it with a cp1252 console (no UTF-8 mode). Windows-specific gotchas are handled in code (cp950 subprocess decoding, atomic-ish path ops)
 
@@ -346,7 +346,7 @@ your agent unpacks the new version into a fresh folder and moves your `books/`, 
 
 ## Cost
 
-The converter is free and runs locally; it spends no LLM tokens. The only money is the note-writing step (stage 4), which runs inside whatever AI coding agent you already use (for example a Claude Code subscription) and is metered by that agent, not by this repo. OCR and semantic search use local models, so they cost electricity and disk, not API fees.
+The converter is free and runs locally; it spends no LLM tokens. What costs money is the work of the AI: checking a book when it goes into the library (estimated at about as much of the plan as US$1–2 at API list prices per book), writing notes (stage 4) and answering questions. That runs inside whatever AI coding agent you already use (for example a Claude Code subscription) and is metered by that agent, not by this repo. OCR and semantic search use local models, so they cost electricity and disk, not API fees.
 
 ## Limitations
 

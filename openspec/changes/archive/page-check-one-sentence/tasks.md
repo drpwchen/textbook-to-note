@@ -21,5 +21,6 @@ Delta spec approved 2026-12-24.
 - [x] `full_text.md` and the exit codes of `--batch-dir`, single file and `--resplit` unchanged when `page_check.py` is not used
 
 ## Ship
-- [ ] `CHANGELOG.md` entry, version bump and tag
-- [ ] Archive: fold the delta into `openspec/specs/`
+- [x] `CHANGELOG.md` entry under [Unreleased]
+- [ ] Version bump and tag (release step)
+- [x] Archive: fold the delta into `openspec/specs/`, move this directory to `changes/archive/` (2026-12-24)

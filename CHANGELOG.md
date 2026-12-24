@@ -44,6 +44,11 @@ library are not checked again.
   layer, and 24 for the scan plus the text of all 33 pages. The question before going over 60 pages counts page
   images, not text. The scripts themselves still send nothing from a book, and running them by hand works as
   before. Both READMEs say so, and the skill has the agent report what it sent, text included.
+  Sentences that said otherwise are corrected in both READMEs, the skill, `docs/architecture.md` and
+  `docs/ocr-ladder.md`: local OCR and local search send nothing themselves, but what Claude opens afterwards is
+  sent.
+- The "Cost" section of both READMEs no longer says that writing notes is the only step that costs money: the
+  check of a book and answering questions use the plan too.
 
 ### Removed
 - Descriptions of checks the program never had: per-page scores for garble, density and font risk that

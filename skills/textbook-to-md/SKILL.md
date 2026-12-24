@@ -73,7 +73,8 @@ to install an OCR engine, and the cost before you go over 60 page images of one 
 
 Which one helps depends on the book; try, look, compare.
 
-- **A local OCR engine**, when `SURYA_VENV_PY` and `SURYA_ADAPTER` are set. The pages stay on the computer.
+- **A local OCR engine**, when `SURYA_VENV_PY` and `SURYA_ADAPTER` are set.
+  A local engine sends nothing while it recognises; what you open to check the result afterwards is sent.
   `page_check.py pages <book> --pages LIST --pdf-only` writes `OUTPUT_DIR/_page_check/<book>/pdf/<book>_pages.pdf`;
   then, with the environment variable `OUTPUT_DIR` set to a new empty folder for this one command,
   `convert.py --batch-dir <that pdf folder> --force-surya` writes `<book>_pages/full_text.md` there.

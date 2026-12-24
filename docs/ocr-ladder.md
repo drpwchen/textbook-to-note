@@ -1,7 +1,9 @@
 # OCR Ladder
 
 Principle: minimize vision-model tokens. Extract text locally first; only
-send an image to a hosted LLM as the absolute last resort.
+have a hosted LLM read a page for its text as the absolute last resort. Checking is
+separate: the page images and text an agent opens to compare them are sent to its
+provider, whichever engine produced the text.
 
 ## Choosing your hardware tier
 

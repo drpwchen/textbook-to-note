@@ -1,6 +1,6 @@
 # textbook-to-note
 
-把你自己的 PDF 教科書變成 AI 可搜尋的知識庫，以及結構化、逐條引用的筆記，連圖片一起處理。這是一套本機優先的 pipeline，重活幾乎不花 LLM token，把昂貴的大模型只留給它真正擅長的事：綜合出一份你真的學得進去的筆記。
+把你自己的 PDF 教科書變成 AI 可搜尋的知識庫，以及結構化、逐條引用的筆記，連圖片一起處理。這是一套本機優先的 pipeline，重活幾乎不花 LLM token，把昂貴的大模型留給需要判斷的事：抽查頁面和文字是否相符，以及綜合出一份你真的學得進去的筆記。
 
 [English README → README.md](README.md)
 
@@ -75,7 +75,7 @@ Claude 要執行指令或寫檔案時會先問你，看過之後選「Yes」。�
 1. 把 PDF 轉成文字。
 2. 抽大約 20 頁，拿頁面的圖片和文字對照，發現壞頁會再多看。文字可能看起來正常，其實和書上印的不一樣，看圖才知道。
 3. 有壞頁就找出範圍、換方法重做、再看一次，直到正確為止。真的救不回來的頁會留白並註明，不讓亂碼混進書庫。
-4. 收進書庫（工具資料夾裡的 `corpus`），然後告訴你：這本幾頁、看了幾頁、哪幾頁有疑慮、哪些頁送到了 Anthropic、可以怎麼問這本書。
+4. 收進書庫（工具資料夾裡的 `corpus`），然後告訴你：這本幾頁、看了幾頁、哪幾頁有疑慮、哪些內容（頁面圖片和文字）送到了 Anthropic、可以怎麼問這本書。
 
 抽查不是每一頁都看，零星幾頁的錯仍可能漏掉。
 
@@ -208,7 +208,7 @@ PDF 放在 `books` 裡，跑這兩行。書超過 200 頁時，工具會先告�
 
 ## 設計哲學
 
-- **本機優先、省 token** — 昂貴的 AI 只留給綜合，絕不拿來逐頁讀書
+- **本機優先、省 token** — 昂貴的 AI 留給檢查頁面和綜合；抽取文字只要電腦上的程式做得到，就交給程式
 - **關卡不靠 AI 感覺** — 每張圖、每個 OCR 頁面都先過阻擋型 QC，而且 QC 鏈全是純計算、沒有模型參與。閾值**永遠不為了讓失敗案例過關而調整**
 - **沒有引用就不算數** — 每條主張都追溯到書＋章節；AI 推論的內容明確標記
 
@@ -241,7 +241,7 @@ PyMuPDF 文字抽取，每頁約 130 毫秒。三個不那麼直覺的設計：
 
 ### 第三關 · 檢索 — 在幾十本書裡找到對的那本
 
-跨書搜尋跑在與姊妹專案 [**ask-your-library**](https://github.com/drpwchen/ask-your-library) 相同的引擎上 — 本地 LanceDB + `qwen3-embedding:0.6b` embeddings（它對教科書 corpus 的預設），資料不出你的電腦。在單純相似度之上，我們加了**來源加權**：把你最信任的參考書（考試指定用書、學會官方教科書）分數調高，並依版本新舊調整，讓 AI 在任何主題上優先取用**你**信任的來源。
+跨書搜尋跑在與姊妹專案 [**ask-your-library**](https://github.com/drpwchen/ask-your-library) 相同的引擎上 — 本地 LanceDB + `qwen3-embedding:0.6b` embeddings（它對教科書 corpus 的預設）。搜尋本身不會送出資料；Claude 從結果裡讀到的段落會送到 Anthropic。在單純相似度之上，我們加了**來源加權**：把你最信任的參考書（考試指定用書、學會官方教科書）分數調高，並依版本新舊調整，讓 AI 在任何主題上優先取用**你**信任的來源。
 
 ### 第四關 · 撰寫 — 一套筆記演算法，不只是一段 prompt
 
@@ -307,7 +307,7 @@ shared/       環境變數驅動的設定（config.py）
 
 - Python 3.10+，裝在虛擬環境裡：`python3 -m venv .venv`（Windows：`py -m venv .venv`），啟用後再 `pip install -r requirements.txt`（或 `pip install -e .`，會多出 `t2n-convert` / `t2n-post-convert` 指令）。Homebrew 的 Python 與新版 Debian／Ubuntu 會擋下裝到系統的 `pip install`（PEP 668）；逐步做法見 [`examples/quickstart.md`](examples/quickstart.md)
 - **純 CPU 是一等公民路徑**（數位原生 PDF，最常見的情況），不需要 GPU
-- 選用（處理掃描書的 OCR 階梯與語意搜尋）：NVIDIA GPU 或 Apple Silicon + [Surya OCR](https://github.com/VikParuchuri/surya)、[ollama](https://ollama.com) 加小視覺模型與 `qwen3-embedding:0.6b` embeddings，全部本機執行，資料不出你的電腦。抽圖與其 QC 閘門完全不需要這些（0.7.1 起為純計算）。見 [`docs/ocr-ladder.md`](docs/ocr-ladder.md) 的硬體分級表
+- 選用（處理掃描書的 OCR 階梯與語意搜尋）：NVIDIA GPU 或 Apple Silicon + [Surya OCR](https://github.com/VikParuchuri/surya)、[ollama](https://ollama.com) 加小視覺模型與 `qwen3-embedding:0.6b` embeddings，全部在本機執行，本身不會送出資料。之後 Claude 為了檢查或回答問題而打開的圖片和文字，會送到 Anthropic。抽圖與其 QC 閘門完全不需要這些（0.7.1 起為純計算）。見 [`docs/ocr-ladder.md`](docs/ocr-ladder.md) 的硬體分級表
 - Intel Mac 用同樣的指令安裝，見 [Intel Mac](examples/quickstart.md#intel-mac-1)（尚未在實機上試過）。Windows 的智慧型應用程式控制若擋下 Python（`uv` 下載的那份沒有簽章），改裝 [python.org](https://www.python.org/downloads/windows/) 的版本：[說明](examples/quickstart.md#windows出現應用程式控制原則已封鎖此檔案)
 - CI 在 Windows、macOS、Linux 上用 Python 3.10 與 3.12 跑測試，並在這三個系統外加 Intel Mac runner 上從全新 checkout 跑 quickstart；另有一個 Windows job 用 cp1252 主控台（不開 UTF-8 模式）跑。Windows 特有的坑都在程式碼裡處理掉了（cp950 subprocess 解碼、路徑操作）
 
@@ -330,7 +330,7 @@ pull、重裝相依套件，並摘要你的版本之後 `CHANGELOG.md` 的變更
 
 ## 費用
 
-轉檔器免費、在本機跑，不花 LLM token。唯一會花錢的是寫筆記那一步（第 4 關），它跑在你本來就在用的 AI coding agent 裡（例如 Claude Code 訂閱），由該 agent 計費，不是這個 repo 收費。OCR 與語意搜尋用本機模型，只花電費與硬碟空間，沒有 API 費用。
+轉檔器免費、在本機跑，不花 LLM token。會花錢的是 AI 做的事：收書時的檢查（一本估計相當於 1–2 美元，API 牌價）、寫筆記（第 4 關）和回答問題。這些都跑在你本來就在用的 AI coding agent 裡（例如 Claude Code 訂閱），由該 agent 計費，不是這個 repo 收費。OCR 與語意搜尋用本機模型，只花電費與硬碟空間，沒有 API 費用。
 
 ## 限制
 

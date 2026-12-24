@@ -15,8 +15,9 @@ hand-running scripts.
    provider, and for a scan that can be the whole book.
 2. **Zero LLM tokens for extraction.** Converting a 600-page textbook to
    markdown, indexing it for semantic search, and cropping a figure out of a
-   page are all deterministic, scriptable operations. The AI agent only
-   spends tokens on the part that actually needs judgment: writing the note.
+   page are all deterministic, scriptable operations. The AI agent
+   spends tokens on the parts that need judgment: comparing pages with their
+   text, writing the note and answering questions.
 3. **Deterministic QC gates before any AI vision fallback.** Every pipeline
    stage that could plausibly fail silently (a garbled OCR page, a
    mis-cropped figure) has a cheap, rule-based check placed *before* the
@@ -191,6 +192,6 @@ GPU/CPU cost, or LLM tokens) than the step before it, and each step exists
 specifically to catch a *silent* failure mode of the step before — a page
 that "looks" readable but isn't, a caption region that "looks" matched but
 crops the wrong raster. Putting a deterministic, 0-token check ahead of every
-fallback means the AI agent only pays for vision tokens on the small residual
-of cases that genuinely need judgment, and it never trusts an extraction
-without first trying to verify it mechanically.
+fallback means that, for extraction, the AI agent only pays for vision tokens on
+the small residual of cases that genuinely need judgment. Checking a book comes on
+top: the agent opens about 20 page images of every book, and more when it finds bad ones.
