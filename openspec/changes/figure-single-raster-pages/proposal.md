@@ -42,6 +42,14 @@ Two causes:
 A scan wrongly taken for born-digital would lose its figures. Covered by synthetic scans in the
 tests and by the measurement in `tasks.md`.
 
+A legend, description or credit of three or more lines of 35 characters or more, in its own text
+block between a picture and its caption, counts as a body paragraph: the correct picture is then
+refused. Seen on synthetic pages only; 0 of the 1,718 caption pages of the three sampled books
+changed.
+
+The refusal covers the page asked for. The search of the neighbouring pages can still return a
+picture from there.
+
 ## Affected specs
 
 - `openspec/specs/figure-extraction/spec.md` — five requirements added

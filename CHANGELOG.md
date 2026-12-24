@@ -43,7 +43,10 @@ those taken from pages with a single picture are worth a look, see the first fix
   picture, a sentence that begins with "Figure 10.3" can be taken for the caption and the text above
   it returned, so look at a crop before using it.
 - **A figure drawn with vectors could come back as an unrelated photo** elsewhere on the page. When a
-  paragraph lies between the caption and the nearest picture, the figure is now refused.
+  paragraph lies between the caption and the nearest picture, that picture is no longer used. The
+  search of the pages next to it can still answer with a picture from there, so look at the crop.
+  A legend or credit of three or more long lines, set apart between a picture and its caption,
+  counts as such a paragraph, and that figure is refused too (none in the three sampled textbooks).
 - **One scanned, locked or damaged file ended a whole batch in a traceback** when it came first in a
   new output folder. The other books are now converted, and the exit code is 1.
 - **Mistakes are explained in one line, in Chinese and English, with the next step**: a missing file
