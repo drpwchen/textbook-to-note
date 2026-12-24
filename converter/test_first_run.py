@@ -174,6 +174,7 @@ with tempfile.TemporaryDirectory() as tmp:
     code, out, _ = got["retry"]
     done = completed(root / "out_retry")
     check("a book that failed is not recorded as completed", "[ERR]" in out and done == [], (out[-300:], done))
+    check("a batch with a book that failed exits 1", code == 1, (code, out[-300:]))
 
     # An OCR engine that dies part-way: both runs must try the scan.
     (root / "ocr").mkdir()
@@ -184,6 +185,15 @@ with tempfile.TemporaryDirectory() as tmp:
     done = completed(root / "out_ocr")
     check("a book whose OCR failed is not recorded as completed, and is tried again",
           all("surya OCR failed" in o for o in (first, second)) and done == [], (second[-300:], done))
+
+    # An OCR engine does not excuse a cut-off file whose text layer is read without it.
+    code, out, err = convert(root / "out_pages_ocr", "--batch-dir", root / "pages", **ocr)
+    check("batch: with OCR set up, a cut-off file that keeps a text layer is still called damaged",
+          all(f"PDF：{n}.pdf" in out for n in ("cut page", "cut text")) and "Converted: 0" in out
+          and code == 1 and "Traceback" not in out + err, (code, out[-900:]))
+    out = convert(root / "out_pages_force", "--batch-dir", root / "pages", "--force-surya", **ocr)[1]
+    check("batch: --force-surya still hands a cut-off file to OCR",
+          out.count("[FORCE-SURYA]") == 2 and "沒下載完整" not in out, out[-900:])
 
     # A chapter split that fails after full_text.md was written: the next run finishes the book.
     (root / "split").mkdir()

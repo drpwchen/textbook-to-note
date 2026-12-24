@@ -18,9 +18,15 @@ Chinese and English, naming the problem and the next step, and exit 1.
 
 #### Scenario: Cut-off download that still shows its page count
 - **GIVEN** a PDF cut off so that fitz repairs it and counts its pages, while a page object or a
-  page's content stream is gone, and no OCR engine is set up
+  page's content stream is gone, and the file would not be sent to OCR (no engine is set up, or
+  the file's text layer is readable and `--force-surya` is not given)
 - **WHEN** it is converted
 - **THEN** stdout contains `沒下載完整`, no traceback, and the exit code is 1
+
+#### Scenario: Cut-off file that is sent to OCR (failure case)
+- **GIVEN** the same file, an OCR engine set up, and `--force-surya`
+- **WHEN** `--batch-dir` runs
+- **THEN** the file is handed to OCR, not called damaged
 
 #### Scenario: Repaired file with a real blank page (failure case)
 - **GIVEN** a complete PDF with a wrong `startxref` offset and a page without `/Contents`
@@ -47,6 +53,11 @@ one, and exit 1.
 - **GIVEN** a new output folder, and a source folder with a scan, a locked PDF and the sample
 - **WHEN** `--batch-dir` runs
 - **THEN** the sample's `full_text.md` exists and the exit code is 1
+
+#### Scenario: A book fails while it is converted (failure case)
+- **GIVEN** a book whose conversion raises an error, such as an EPUB without pandoc
+- **WHEN** `--batch-dir` runs
+- **THEN** the exit code is 1; a table warning alone leaves it 0
 
 #### Scenario: OCR stops part-way (failure case)
 - **GIVEN** a scanned book and an OCR engine that fails while reading it

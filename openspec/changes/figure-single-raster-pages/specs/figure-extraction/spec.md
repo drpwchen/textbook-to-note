@@ -58,6 +58,26 @@ least 3 lines of `PROSE_LINE_MIN` characters or more) separates from the raster 
 - **WHEN** the figure is extracted
 - **THEN** both rasters are in the crop
 
+### Requirement: Half of a two-part figure is not returned
+
+When a raster that would be left out because of a body paragraph has an area at least
+`LEFT_OUT_PANEL_MIN` (0.5) times the area of the largest raster kept, the system SHALL NOT match the
+figure by raster geometry.
+
+#### Scenario: Two equal panels with a long description between them (failure case)
+- **GIVEN** two rasters of the same size above one caption, three lines of 35 characters or more
+  between them
+- **WHEN** the figure is extracted
+- **THEN** the status is `fail` and `file` is null
+
+#### Scenario: A small mark beyond a paragraph
+- **GIVEN** the bundled sample, PDF page 16
+- **WHEN** Fig 1.11 is extracted
+- **THEN** the status is `pass`, as the requirement above states
+
+**Negative constraints**
+- MUST NOT return the nearer panel alone when the other panel is at least half its area.
+
 ### Requirement: A picture behind a body paragraph is not the caption's figure
 
 When a body paragraph (at least 3 lines of `PROSE_LINE_MIN` characters or more) lies between a

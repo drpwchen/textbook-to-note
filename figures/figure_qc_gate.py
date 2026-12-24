@@ -129,6 +129,9 @@ RETRY_LIMIT = 2                  # vision-guided crop retries before escalation
 PROSE_LINE_MIN = 35              # a text line >= this many chars = prose (caption/body);
                                  # shorter scattered lines = figure labels (axis nums, anatomy/EMG)
 BODY_LINES_MIN = 3               # a block with >= this many such lines = a body paragraph
+# A raster left out beyond a paragraph, this large against the largest kept one, is the other half
+# of the figure as likely as not: refuse instead of returning one half.
+LEFT_OUT_PANEL_MIN = 0.5
 PAGE_MARGIN_BAND = 50            # pt: text wholly this close to the page top is a running header
 LABEL_REACH = 36                 # pt: overlay label within this of the figure box is part of it
 
@@ -609,7 +612,11 @@ def geometric_match_bbox(pdf_path: str, page_idx: int, fig_id: str) -> tuple | N
                 tgt_caps.append(c)
         if not tgt:
             return None
+        owned = tgt
         tgt = _drop_rasters_beyond_text(tgt, body_blocks, direction)
+        area = lambda b: (b[2] - b[0]) * (b[3] - b[1])
+        if any(b not in tgt and area(b) >= LEFT_OUT_PANEL_MIN * max(map(area, tgt)) for b in owned):
+            return None
         # A body paragraph between the caption and even the nearest raster: the figure is something
         # else (a vector drawing), and that raster must not be returned as it.
         near = tgt[0]

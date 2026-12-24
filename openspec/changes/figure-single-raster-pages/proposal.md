@@ -1,6 +1,7 @@
 # figure-single-raster-pages
 
-Tier 2 (touches `figures/figure_qc_gate.py`). No threshold changes.
+Tier 2 (touches `figures/figure_qc_gate.py`). One new threshold, `LEFT_OUT_PANEL_MIN`; no existing
+value changes. Not yet approved by the maintainer.
 
 ## Why
 
@@ -44,7 +45,7 @@ tests and by the measurement in `tasks.md`.
 
 A legend, description or credit of three or more lines of 35 characters or more, in its own text
 block between a picture and its caption, counts as a body paragraph: the correct picture is then
-refused. Seen on synthetic pages only; 0 of the 1,718 caption pages of the three sampled books
+refused. Seen on synthetic pages only; 0 of the 1,718 (page, figure number) pairs of the three sampled books
 changed.
 
 The refusal covers the page asked for. The search of the neighbouring pages can still return a

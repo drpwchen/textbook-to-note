@@ -2688,7 +2688,7 @@ def _lost_objects(doc) -> bool:
 def source_problem(path, ocr: bool = False) -> str | None:
     """Why this file cannot be converted, as one line a non-programmer can act on, or None.
 
-    `ocr`: an OCR engine is set up, which can still read a damaged file fitz managed to repair."""
+    `ocr`: this file is going to OCR, which can still read a damaged file fitz managed to repair."""
     p = Path(path)
     if not p.exists():
         return (f"找不到檔案：{p}。請確認檔名和資料夾；路徑有空格時要用英文雙引號包起來。"
@@ -3192,7 +3192,9 @@ def batch_dir_convert(root_dir: Path, force: bool = False, force_surya: bool = F
 
         # A locked, damaged or empty file is not a scan: name the real problem, keep going with
         # the next book, and leave it out of completed_set so a replaced file is picked up.
-        problem = source_problem(pdf, ocr=surya_available())
+        to_ocr = surya_available() and (force_surya or is_scan_only(str(pdf))
+                                        or detect_fitz_silent_failure(str(pdf)))
+        problem = source_problem(pdf, ocr=to_ocr)
         if problem:
             print(f"  [ERR] {problem}", flush=True)
             unreadable.append(rel)
@@ -3438,7 +3440,7 @@ def main():
 
     if args.batch_dir:
         result = batch_dir_convert(Path(args.batch_dir), force=args.force, force_surya=args.force_surya)
-        if result["surya_failed"] or result["unreadable"]:
+        if any(not e.startswith("[TABLE-WARN]") for e in result["errors"]):   # a book was not converted
             sys.exit(1)
 
     elif args.batch:

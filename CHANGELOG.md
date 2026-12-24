@@ -39,9 +39,9 @@ those taken from pages with a single picture are worth a look, see the first fix
   sampled from three whole open textbooks, 40 crops had been body text and 15 incomplete; now one
   is still body text, none are incomplete, and 4 are refused. On the bundled sample 19 of 19 figures
   are right (11 before). An icon or QR code beyond a paragraph is no longer joined to the figure,
-  nor is the running header above it. No quality threshold changed. Still open: on a page without a
-  picture, a sentence that begins with "Figure 10.3" can be taken for the caption and the text above
-  it returned, so look at a crop before using it.
+  nor is the running header above it. No existing quality threshold changed. When the picture that
+  would be left out is at least half the size of the one kept (two panels with a description between
+  them), the figure is refused instead of returning one half.
 - **A figure drawn with vectors could come back as an unrelated photo** elsewhere on the page. When a
   paragraph lies between the caption and the nearest picture, that picture is no longer used. The
   search of the pages next to it can still answer with a picture from there, so look at the crop.
@@ -57,12 +57,15 @@ those taken from pages with a single picture are worth a look, see the first fix
 - A download cut off part-way that still showed its page count converted with blank pages and `[OK]`;
   it is now named as damaged, and so is one cut so early that it
   ended the whole batch in a traceback. A file missing only its last bytes, every page still readable,
-  converts as before.
+  converts as before. With OCR set up, a file that is sent to OCR is not checked for this (see
+  Known limitations).
 - Converting a single scanned PDF printed `[OK]` and wrote an empty file; it now warns.
 - A book that failed (an EPUB without pandoc, for example) was recorded as completed and skipped for
   good; the next run now tries it again. That covers an OCR run that stopped part-way and a failure
   after the full text was already written. A book an earlier version recorded this way stays
   recorded: convert it with `--force`.
+- `--batch-dir` exited 0 when a book failed part-way (that EPUB, or OCR that stopped); it now exits 1.
+  A table warning alone still exits 0.
 - With the glossary option on, a heading the PDF stores after the terms stayed below the entries, and
   the first page of entries was filed under the previous section.
 - The commit guard for contributors printed an error on every command in Claude Code on computers
@@ -94,6 +97,26 @@ those taken from pages with a single picture are worth a look, see the first fix
 - **`reading_order_check.py` missed most interleaved three-column pages** (it reported 47 and 9
   pages in those two books) because it only measured two-column gutters. It now measures three
   columns as well, so `--batch-dir` triage may mark more already-converted books `REVIEW`.
+
+### Known limitations
+Look at a figure crop before using it.
+- **Body text returned as a figure:** on a page without a picture, a sentence that begins with
+  "Figure 10.3" can be taken for the caption and the text above it returned as `pass`
+  (OpenStax Pharmacology p. 305, 1 of the 120 sampled figures).
+- **Part of a figure:** a panel smaller than half of the one next to the caption, separated from it
+  by three or more long lines, is still left out and the rest returned as `pass`.
+- **Correct figure refused:** a legend or credit of three or more long lines between a picture and
+  its caption; or a large unrelated picture beyond a paragraph that falls to the same caption.
+- **Vector figures** are not detected. An unrelated picture can still be returned for one when no
+  paragraph lies between it and the caption, or from a neighbouring page.
+- **Cut-off PDF with OCR set up:** a scan, a file with a broken text layer, or any file under
+  `--force-surya` goes to OCR without the missing-page check, so lost pages can come out blank while
+  the run reports success. Download such a file again if pages are missing.
+- **Chapter split after OCR:** if it fails, only a `[warn]` is printed and the book counts as done;
+  convert it with `--force`.
+- Books with the same file name in different sub-folders share one output folder.
+- A rare complete PDF whose page points to an empty (`null`) content object, and that also needs
+  repair, is called damaged.
 
 ## [1.0.1] — 2026-12-09 — A missing package is named in one line, not a traceback
 

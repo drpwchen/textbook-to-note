@@ -38,4 +38,10 @@ Re-measured after the refusal for a picture behind a body paragraph was added, t
 whole books, before and after that change, all looked at side by side: 0 crops differ (pixel
 comparison), 116 `pass`, 4 refused. Rarity of the refused layout in other books is not measured.
 
+Re-measured after `LEFT_OUT_PANEL_MIN` (0.5) was added, the same 120 on the whole books, before and
+after: 0 crops differ (pixel comparison), 116 `pass`, 4 not `pass` (3 `fail`, 1 `escalate`), so there
+was no changed crop to look at. The refusal is shown on synthetic pages only (`figures/test_contract.py`);
+how often the layout occurs in other books is not measured.
+
+- [x] `LEFT_OUT_PANEL_MIN` → Half of a two-part figure is not returned
 - [ ] Archive on release
