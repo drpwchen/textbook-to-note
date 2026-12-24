@@ -43,7 +43,7 @@ library are not checked again.
   23 page images for the normal PDF (plus bits of text from other pages), all 33 for the one with a broken text
   layer, and 24 for the scan plus the text of all 33 pages. The question before going over 60 pages counts page
   images, not text. The scripts themselves still send nothing from a book, and running them by hand works as
-  before. Both READMEs say so.
+  before. Both READMEs say so, and the skill has the agent report what it sent, text included.
 
 ### Removed
 - Descriptions of checks the program never had: per-page scores for garble, density and font risk that

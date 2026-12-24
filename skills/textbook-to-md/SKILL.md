@@ -65,7 +65,8 @@ to install an OCR engine, and the cost before you go over 60 page images of one 
 6. **Report** in the user's language, short:
    - how many pages the book has and how many you looked at (it is a sample: a few bad pages can be missed)
    - pages in doubt or unreadable, or that there are none; if the old text layer was not used, say so
-   - that the pages you looked at were sent to Anthropic (or your provider) and the others were not
+   - what was sent to Anthropic (or your provider): the pages whose image you opened, and all text you read; if you
+     read the text of the whole book, say that
    - one example of how to ask this book a question
 
 ### Tools for redoing pages
@@ -96,7 +97,7 @@ wait for the answer:
 1. **A PDF whose text can be selected**, if the user can get one. Free, best quality.
 2. **OCR on this computer.** Without a graphics card: RapidOCR, about 320 MB, about 5 seconds a page on a
    desktop with 12 threads, several times that on an old laptop; it reads lines of text, tables come out as loose lines.
-   Nothing leaves the computer. With a graphics card see the table in `docs/ocr-ladder.md`.
+   The recognition itself sends nothing; what you open to check it afterwards is sent. With a graphics card see the table in `docs/ocr-ladder.md`.
 3. **You read the whole book from its images.** State the cost first: per 100 pages about 200,000 tokens in and
    100,000 out, at least US$3 at the Claude Opus API list price of December 2026; on a subscription it counts
    against the plan. All pages are sent to the provider.
