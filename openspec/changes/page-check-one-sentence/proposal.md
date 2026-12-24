@@ -6,7 +6,8 @@ Tier 2 (touches OCR routing). **Draft, not approved.** No code has been changed.
 
 A PDF can carry a text layer that has nothing to do with what is printed on the page: old OCR that
 misread everything, a font whose character table is wrong, a layer shifted by a page. The converter
-copies that layer and reports success. Fifteen synthetic books were built from the bundled CC BY sample
+copies that layer and reports success. Fifteen synthetic books (fourteen with a
+broken layer, one plain scan as a control) were built from the bundled CC BY sample
 (33 pages each) and one self-written Chinese text, and converted with 1.1.0 (not yet released), without an OCR
 engine:
 
@@ -33,7 +34,8 @@ Twelve of fifteen are filed as `OK` with exit code 0.
 Root cause: nothing compares the text with the page. `is_scan_only()` counts characters on the first
 five pages. `detect_fitz_silent_failure()` asks, on five sampled pages, whether more than half of the
 characters are of an unusual kind; digits and Latin letters are not, however wrong they are. Triage
-looks at bytes per page. The single-file path runs neither routing check.
+judges the text by bytes per page only. The single-file path never runs the second check, and only prints
+a warning when the first one trips.
 
 Adding a rule per failure type does not end: each row above would need its own, and a page that is one
 page off is flawless text. A model that sees the page image and the text next to each other needs no
@@ -54,10 +56,12 @@ rule for any of them.
 
 - `docs/ocr-ladder.md`: the four-signal silent-failure recipe and its per-page `verdict` field. The code
   never had them.
-- The README claim that pages are scored for garble ratio, density and font risk and that only those
-  pages go to OCR. The code does not do this.
+- The README claims (gate 1 and the OCR ladder paragraph, both languages) that pages are scored for garble
+  ratio, density, font risk and pattern misses and that only those pages go to OCR. The code does not do this.
 - `skills/textbook-to-md/SKILL.md` "Quality verification" checklist, and the diagnosis steps of
   `docs/setup-details.md` Step 4.5.
+- In the spec, the scenario "Sparse page count triggers the density check". Its two numbers (0.35 and 200)
+  belong to the check of OCR output, not to routing; they move, corrected, to the OCR ladder requirement.
 - README step 6 as the main path. Its commands stay as the fallback.
 
 ## Not doing

@@ -4,10 +4,11 @@ Nothing below starts before the delta spec is approved.
 
 ## Implementation
 - [ ] `converter/page_check.py pages`  → A page can be put next to its text; The pages to look at are chosen by position and by oddness
-- [ ] `record`, `status`, and the "not checked" line of `--batch-dir`  → A book is finished only after its pages were looked at
+- [ ] `record`, `status`, and the "not checked" line of `--batch-dir`, single file and `--resplit`  → A book is finished only after its pages were looked at
 - [ ] `replace`  → Single pages of a converted book can be replaced
 - [ ] `give-up`  → A page that cannot be read is empty and says so
 - [ ] Skill and `AGENTS.md`: goal, what counts as good, tools  → One sentence puts a book into the library; A bad page widens the check
+- [ ] No code change: the requirement restates the existing refusal of near-empty OCR output  → OCR is a ladder with the frontier model last
 - [ ] Remove what `proposal.md` lists under "What is removed"  → Silent extraction failure is detected, not trusted
 - [ ] READMEs: the sentence as the main path, commands as the fallback  → One sentence puts a book into the library
 - [ ] Measure a processor-only OCR engine (minutes per page, error rate) before the documents name one  → One sentence puts a book into the library

@@ -3,7 +3,7 @@
 ### Requirement: A page can be put next to its text
 
 `converter/page_check.py pages <book>` SHALL write, for each chosen page, the page rendered from the
-source PDF as a PNG (long edge 1,100 px) and the text `full_text.md` holds for that page, and
+source PDF as a PNG (long edge 1,100 px) and the text that `full_text.md` holds for that page, and
 one PDF holding only the chosen pages. `<book>` is a book folder under `OUTPUT_DIR`. `--pages 3,10-12`
 chooses pages; without it the choice is the one in "The pages to look at are chosen by position and by
 oddness".
@@ -26,7 +26,7 @@ oddness".
 ### Requirement: The pages to look at are chosen by position and by oddness
 
 Without `--pages`, the command SHALL choose 20 pages: 12 random pages, one from each of 12 equal parts
-of the book, and the 8 further pages whose text is least like the rest of the same book. A book of 20
+of the book, and the 8 further pages whose text in `full_text.md` is least like the rest of the same book. A book of 20
 pages or fewer is taken whole. The random seed is printed and can be given with `--seed`.
 
 #### Scenario: a third of the book is broken
@@ -54,7 +54,9 @@ The agent SHALL compare the image and the text of every chosen page before it re
 finished. A page is good when all running text of the page is there, in reading order, no number
 differs, and at most 1 word (for Chinese, 1 character) in 100 is wrong. The result SHALL be stored with
 `page_check.py record <book>` in `OUTPUT_DIR/<book>/_page_check.json`: pages looked at, bad pages, pages
-redone and how, pages given up, and the hash of `full_text.md`.
+redone and how, pages given up, and the hash of `full_text.md`. A record counts only while that hash
+matches: a new conversion or `replace` makes the book unchecked until pages are looked at and recorded
+again. `give-up` updates the hash itself, because it only removes text.
 
 #### Scenario: a sound book
 - **GIVEN** a book whose 20 chosen pages are good
@@ -62,9 +64,9 @@ redone and how, pages given up, and the hash of `full_text.md`.
 - **THEN** `page_check.py status <book>` prints `checked` and exits 0
 
 #### Scenario: nobody looked
-- **GIVEN** a book converted by `--batch-dir` with no record
-- **WHEN** the run ends
-- **THEN** stdout names the book as converted but not checked, and `status` prints `unchecked` and
+- **GIVEN** a book with no record
+- **WHEN** `--batch-dir`, a single-file conversion or `--resplit` handles it
+- **THEN** stdout names the book as not checked, and `status` prints `unchecked` and
   exits 1
 
 #### Scenario: the text changed afterwards (failure case)
@@ -74,7 +76,7 @@ redone and how, pages given up, and the hash of `full_text.md`.
 
 **Negative constraints**
 - MUST NOT accept a record that names no page.
-- MUST NOT change the exit code of `--batch-dir` or `--resplit`; a book converted without an agent stays
+- MUST NOT change the exit code of `--batch-dir`, a single-file conversion or `--resplit`; a book converted without an agent stays
   usable and is named as unchecked.
 - The agent MUST NOT read the whole book to check it.
 
@@ -122,10 +124,11 @@ given with `--how` in a comment on each replaced page, and split the chapters ag
 ### Requirement: A page that cannot be read is empty and says so
 
 `page_check.py give-up <book> --pages <list>` SHALL replace the text of each listed page with
-`<!-- ⚠️ page N could not be read; see the PDF -->`.
+`<!-- ⚠️ page N could not be read; see the PDF -->`, split the chapters again, and add the pages to the
+book's record. A book without a record stays unchecked.
 
 #### Scenario: search does not hit junk
-- **GIVEN** a book whose pages 13-23 hold number codes
+- **GIVEN** a book with a current record whose pages 13-23 hold number codes
 - **WHEN** `give-up --pages 13-23` runs
 - **THEN** none of the codes is left in `full_text.md` or the chapter files, the 11 comments are there,
   and `status` prints `checked, 11 pages unreadable`
@@ -197,6 +200,7 @@ sampled pages (`FITZ-FAIL`).
 - **THEN** the entire file takes one route; single pages change only through `page_check.py replace`
 
 **Negative constraints**
+- `--batch-dir` MUST NOT write the extracted text of a book that trips one of the two checks.
 - Documentation MUST NOT say that passing the two checks means that the text is right.
 - Documentation MUST NOT say that the converter mixes engines page by page on its own.
 
@@ -204,7 +208,9 @@ sampled pages (`FITZ-FAIL`).
 
 The system SHALL attempt OCR engines in a fixed order of increasing cost: Surya → PaddleOCR-VL → local
 vision model → frontier vision as a last resort, and SHALL treat every engine below the first as
-optional. Looking at pages to check them is not a rung of this ladder.
+optional. OCR output with more than `OCR_EMPTY_PAGE_MAX` (0.35) empty pages, or fewer than
+`OCR_MIN_CHARS_PER_PAGE` (200) characters per page on average, is refused. Looking at pages to check them
+is not a rung of this ladder.
 
 #### Scenario: No OCR engine is configured
 - **GIVEN** `SURYA_VENV_PY` and `SURYA_ADAPTER` are unset
@@ -215,6 +221,11 @@ optional. Looking at pages to check them is not a rung of this ladder.
 - **GIVEN** a script conforming to the adapter interface in `docs/surya-adapter.md`
 - **WHEN** `SURYA_ADAPTER` points at it
 - **THEN** it is used for that ladder rung with no change to `converter/convert.py`
+
+#### Scenario: OCR output is nearly empty (failure case)
+- **GIVEN** an OCR run that returns 25 characters per page on average
+- **WHEN** `--batch-dir` receives it
+- **THEN** the book is reported as an error, is not marked completed, and the exit code is 1
 
 **Negative constraints**
 - The system MUST NOT use tesseract at any rung.
