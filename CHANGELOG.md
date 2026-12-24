@@ -20,7 +20,8 @@ library are not checked again.
   whole job in Claude Code: convert, compare about 20 pages with their images, redo bad pages, file the book
   and report. The goal, what counts as a good page and the tools are in `skills/textbook-to-md/SKILL.md`. It
   asks only which way to take for a scan, before it installs an OCR engine, and before it looks at more than
-  60 pages of a book.
+  60 pages of a book. Where a rule forbids it to read page images, the book goes in unchecked and the report
+  says so first.
 - **`converter/page_check.py`** (`t2n-page-check`): `pages` writes page images next to their text, `record` and
   `status` keep what was looked at, `replace` changes single pages and leaves all others byte for byte as they
   were, `give-up` empties pages that cannot be read, so that a search does not find garbage. It
