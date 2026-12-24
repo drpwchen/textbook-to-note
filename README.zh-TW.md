@@ -10,7 +10,7 @@
 
 ## 第一次用：從零到第一份筆記
 
-沒寫過程式也可以照著做。你會用隨附的範例章節（OpenStax《Anatomy and Physiology》第 1 章，開放授權）做出一份有頁碼、有附圖的筆記，之後換成自己的書。整段約 30 分鐘，多半在等下載。
+沒寫過程式也可以照著做。裝好之後，對 Claude 說一句「把這本書轉成你能讀的，收進書庫」，它就會把書轉好、檢查好。你會先用隨附的範例章節（OpenStax《Anatomy and Physiology》第 1 章，開放授權）練習一次，做出一份有頁碼、有附圖的筆記，之後換成自己的書。整段約 30 分鐘，多半在等下載。
 
 ### 開始前先知道
 
@@ -18,10 +18,10 @@
 |---|---|
 | **電腦** | Windows 10／11 或 Mac（Apple 晶片、Intel 都可以）。不需要顯示卡。硬碟留 1 GB。 |
 | **會下載什麼** | Python、Claude Code、這個工具（約 4 MB）、它的套件（約 120 MB，裝好約 310 MB）。 |
-| **費用** | 轉檔免費。寫筆記那一步用 Claude Code，要有付費的 Claude 訂閱（Pro 以上），免費帳號不能用。 |
-| **什麼會離開你的電腦** | 轉檔（第 4 步）全部在自己電腦上做，書不會上傳。寫筆記（第 5 步）時，Claude 讀到的段落和圖片會送到 Anthropic。另外，工具一天最多問 GitHub 一次有沒有新版，不附帶你的任何資料。 |
+| **費用** | 工具免費。收書時的檢查和寫筆記用 Claude Code，要有付費的 Claude 訂閱（Pro 以上），免費帳號不能用。收一本書的用量估計相當於 1–2 美元（API 牌價），算在訂閱額度裡。 |
+| **什麼會離開你的電腦** | 轉檔在自己電腦上做。Claude 檢查時會看大約 20 頁的圖片和文字，那幾頁會送到 Anthropic；有壞頁要追查時會多看幾頁，超過 60 頁一定先問你。寫筆記和提問時，Claude 讀到的段落和圖片也會送出。其他頁都留在你的電腦上。另外，工具一天最多問 GitHub 一次有沒有新版，不附帶你的任何資料。 |
 | **不要放進來的** | 病歷、檢查報告、任何可以認出病人的資料。 |
-| **書要什麼樣子** | 可以用滑鼠選取文字的 PDF。掃描檔（整頁是圖片）和有密碼的 PDF，這個基本安裝轉不了，工具會直接告訴你。 |
+| **書要什麼樣子** | 可以用滑鼠選取文字的 PDF 最好。舊掃描檔裡的文字常常是壞的，Claude 會自己看出來並重做那些頁。整本都是圖片時，它會給你幾條路選。有密碼的 PDF 不能用。 |
 
 ### 1. 安裝 Python
 
@@ -57,7 +57,70 @@ python3 -m venv .venv
 
 最後看到 `Successfully installed` 就成功了。後面若有黃色的 `[notice] A new release of pip`，不用理它。
 
-### 4. 把範例章節轉成文字（約 10 秒）
+### 4. 安裝 Claude Code，說一句話把書收進書庫（約 5–10 分鐘）
+
+先安裝 Claude Code（只做一次）。貼上一行，安裝時畫面不會動，等它結束，然後**關掉終端機，回到工具資料夾重新打開**：
+
+- **Windows**：`irm https://claude.ai/install.ps1 | iex`
+- **Mac**：`curl -fsSL https://claude.ai/install.sh | bash`
+
+輸入 `claude` 按 Enter，第一次會打開瀏覽器請你登入，並問你信不信任這個資料夾，選「是」。然後說這一句，先用隨附的範例章節練習：
+
+```text
+把 examples/sample 裡的 PDF 轉成你能讀的，收進書庫
+```
+
+Claude 要執行指令或寫檔案時會先問你，看過之後選「Yes」。它會自己做完這些事：
+
+1. 把 PDF 轉成文字。
+2. 抽大約 20 頁，拿頁面的圖片和文字對照。文字可能看起來正常，其實和書上印的不一樣，看圖才知道。
+3. 有壞頁就找出範圍、換方法重做、再看一次，直到正確為止。真的救不回來的頁會留白並註明，不讓亂碼混進書庫。
+4. 收進書庫（工具資料夾裡的 `corpus`），然後告訴你：這本幾頁、看了幾頁、哪幾頁有疑慮、哪些頁送到了 Anthropic、可以怎麼問這本書。
+
+抽查不是每一頁都看，零星幾頁的錯仍可能漏掉。
+
+### 5. 請 Claude 寫第一份筆記（約 5–10 分鐘）
+
+在同一個視窗把下面整段貼進去：
+
+```text
+工具已經裝好，不用重裝。請照 workflows/note-writing.md 寫一份「體內恆定（Homeostasis）」的繁體中文筆記，中間不用停下來問我。
+- 只用 corpus/ 裡的教科書內容。每一條都附書名、章節和印刷頁碼（用 _manifest.json 的 page_labels 換算）；書上沒有的不要寫。
+- 放進 Figure 1.10 和 Figure 1.11：用 figures/figure_remap.py extract 抽圖，原始 PDF 在 examples/sample/，Python 用 .venv 裡的那一個。放進筆記前先打開圖，確認和圖說相符。
+- 存成 notes/homeostasis.md，圖片放 notes/images/，另外存一份可以用瀏覽器打開的 notes/homeostasis.html。
+- 寫完後逐條對回原文，告訴我檔案在哪裡、哪幾條需要我自己對 PDF。
+```
+
+完成後，到工具資料夾的 `notes` 裡，點兩下 `homeostasis.html` 就能看。
+
+AI 還是可能寫錯。劑量、閾值、禁忌症一定要翻回 PDF 對照，頁碼就是為了這件事附上的。
+
+### 6. 換成自己的書
+
+1. 在工具資料夾裡新增一個 `books` 資料夾，把 PDF 放進去。
+2. 在工具資料夾打開終端機，輸入 `claude`，說這一句，把【】換成你的檔名：
+
+   ```text
+   把 books/【檔名】.pdf 這本書轉成你能讀的，收進書庫
+   ```
+
+   整本都是掃描圖片、電腦又沒裝辨識工具時，它會停下來讓你選：換成可以選取文字的電子版、在自己電腦上辨識（會先說要多久），或請 Claude 直接讀整本（會先說花費）。
+3. 書收好以後可以直接問它問題，或貼這段寫筆記，把【】換成你要的內容：
+
+   ```text
+   工具已經裝好，不用重裝。請照 workflows/note-writing.md 寫一份「【主題】」的繁體中文筆記，中間不用停下來問我。
+   - 只用 corpus/【書的資料夾名稱】/ 裡的內容。每一條都附書名、章節和頁碼；書上沒有的不要寫。
+   - 頁碼用 _manifest.json 的 page_labels 換算成書上印的頁碼。page_labels 是空的，就用 .venv 裡的 pymupdf 打開 PDF，看那一頁印的頁碼；看不到就寫「PDF 第幾頁」，不要用猜的。
+   - 從書裡挑 1 到 3 張最有助於理解的圖：用 figures/figure_remap.py extract 抽圖，原始 PDF 在 books/，Python 用 .venv 裡的那一個。放進筆記前先打開圖，確認和圖說相符。
+   - 存成 notes/【檔名】.md，圖片放 notes/images/，另外存一份可以用瀏覽器打開的 notes/【檔名】.html。
+   - 寫完後逐條對回原文，告訴我檔案在哪裡、哪幾條需要我自己對 PDF。
+   ```
+
+### 備援：不靠 Claude，自己跑指令
+
+結果和上面第 4 步的轉檔相同，只是沒有人看過頁面，所以最後會多一行提醒「還沒檢查文字和頁面是否相符」。書照樣能用；之後想檢查，對 Claude 說「檢查這本書」就好。
+
+#### 範例章節（約 10 秒）
 
 **Windows**
 
@@ -75,56 +138,23 @@ python3 -m venv .venv
 
 第一條指令的結果裡要有 `Converted: 1`，第二條要有 `{'valid': 1}`。其他像 `Failed`、`Errors`、`BLOCKED` 的字，後面是 0 就代表沒有問題。工具資料夾裡會多出 `corpus` 資料夾，每一節是一個文字檔。
 
-### 5. 請 Claude 寫第一份筆記（約 5–10 分鐘）
+#### 自己的書
 
-先安裝 Claude Code（只做一次）。貼上一行，安裝時畫面不會動，等它結束，然後**關掉終端機，回到工具資料夾重新打開**：
+PDF 放在 `books` 裡，跑這兩行。書超過 200 頁時，工具會先告訴你大約要等多久。之前轉過的書會顯示 `skipped`，代表不用重做，不是錯誤。
 
-- **Windows**：`irm https://claude.ai/install.ps1 | iex`
-- **Mac**：`curl -fsSL https://claude.ai/install.sh | bash`
+**Windows**
 
-輸入 `claude` 按 Enter，第一次會打開瀏覽器請你登入，並問你信不信任這個資料夾，選「是」。接著把下面整段貼進去：
-
-```text
-工具已經裝好，不用重裝。請照 workflows/note-writing.md 寫一份「體內恆定（Homeostasis）」的繁體中文筆記，中間不用停下來問我。
-- 只用 corpus/ 裡的教科書內容。每一條都附書名、章節和印刷頁碼（用 _manifest.json 的 page_labels 換算）；書上沒有的不要寫。
-- 放進 Figure 1.10 和 Figure 1.11：用 figures/figure_remap.py extract 抽圖，原始 PDF 在 examples/sample/，Python 用 .venv 裡的那一個。放進筆記前先打開圖，確認和圖說相符。
-- 存成 notes/homeostasis.md，圖片放 notes/images/，另外存一份可以用瀏覽器打開的 notes/homeostasis.html。
-- 寫完後逐條對回原文，告訴我檔案在哪裡、哪幾條需要我自己對 PDF。
+```powershell
+.venv\Scripts\python converter/convert.py --batch-dir books --glossary-pairs
+.venv\Scripts\python converter/convert.py --resplit output --out corpus --pdf-root books
 ```
 
-Claude 要執行指令或寫檔案時會先問你，看過之後選「Yes」。完成後，到工具資料夾的 `notes` 裡，點兩下 `homeostasis.html` 就能看。
+**Mac**
 
-AI 還是可能寫錯。劑量、閾值、禁忌症一定要翻回 PDF 對照，頁碼就是為了這件事附上的。
-
-### 6. 換成自己的書
-
-1. 在工具資料夾裡新增一個 `books` 資料夾，把 PDF 放進去。
-2. 跑這兩行。書超過 200 頁時，工具會先告訴你大約要等多久。
-
-   **Windows**
-
-   ```powershell
-   .venv\Scripts\python converter/convert.py --batch-dir books --glossary-pairs
-   .venv\Scripts\python converter/convert.py --resplit output --out corpus --pdf-root books
-   ```
-
-   **Mac**
-
-   ```bash
-   .venv/bin/python converter/convert.py --batch-dir books --glossary-pairs
-   .venv/bin/python converter/convert.py --resplit output --out corpus --pdf-root books
-   ```
-   之前轉過的書會顯示 `skipped`，代表不用重做，不是錯誤。
-3. 輸入 `claude`，貼上這段，把【】換成你要的內容：
-
-   ```text
-   工具已經裝好，不用重裝。請照 workflows/note-writing.md 寫一份「【主題】」的繁體中文筆記，中間不用停下來問我。
-   - 只用 corpus/【書的資料夾名稱】/ 裡的內容。每一條都附書名、章節和頁碼；書上沒有的不要寫。
-   - 頁碼用 _manifest.json 的 page_labels 換算成書上印的頁碼。page_labels 是空的，就用 .venv 裡的 pymupdf 打開 PDF，看那一頁印的頁碼；看不到就寫「PDF 第幾頁」，不要用猜的。
-   - 從書裡挑 1 到 3 張最有助於理解的圖：用 figures/figure_remap.py extract 抽圖，原始 PDF 在 books/，Python 用 .venv 裡的那一個。放進筆記前先打開圖，確認和圖說相符。
-   - 存成 notes/【檔名】.md，圖片放 notes/images/，另外存一份可以用瀏覽器打開的 notes/【檔名】.html。
-   - 寫完後逐條對回原文，告訴我檔案在哪裡、哪幾條需要我自己對 PDF。
-   ```
+```bash
+.venv/bin/python converter/convert.py --batch-dir books --glossary-pairs
+.venv/bin/python converter/convert.py --resplit output --out corpus --pdf-root books
+```
 
 ### 卡住的時候
 
@@ -134,7 +164,7 @@ AI 還是可能寫錯。劑量、閾值、禁忌症一定要翻回 PDF 對照，
 | Mac 跳出「需要命令列開發者工具」 | 按「取消」，先完成第 1 步，再重開終端機。 |
 | `needs Python 3.10 or newer` | 電腦裡的 Python 太舊。做第 1 步裝新版，刪掉 `.venv` 資料夾，重做第 3 步。 |
 | `CouldNotAutoLoadModule`、`No such file or directory`、找不到 `requirements.txt` | 終端機不在工具資料夾裡。回第 2 步的第 3 點。 |
-| 第二條指令的結果有 `invalid` | 這本書的章節沒有切準，但內容都在，可以繼續寫筆記，章節名稱自己對一下。 |
+| 結果有 `invalid` | 這本書的章節沒有切準，但內容都在，可以繼續寫筆記，章節名稱自己對一下。 |
 | Claude 說引用 `UNVERIFIABLE` | 自動檢查章節的小工具認不出這本書的檔名，不代表寫錯。照頁碼對 PDF 就好。 |
 | `應用程式控制原則已封鎖此檔案` | 看[這一段說明](examples/quickstart.md#windows出現應用程式控制原則已封鎖此檔案)。 |
 | `claude` 找不到 | 關掉終端機重開。還是不行，看 [Claude Code 的安裝排解](https://code.claude.com/docs/en/troubleshoot-install)。 |
@@ -186,7 +216,7 @@ AI 還是可能寫錯。劑量、閾值、禁忌症一定要翻回 PDF 對照，
 
 PyMuPDF 文字抽取，每頁約 130 毫秒。三個不那麼直覺的設計：
 
-- **靜默失敗偵測** — 原生文字層會**說謊**（CID/Identity-H 字型、PUA 碼位）。我們用亂碼率、字元密度、字型風險評分，抓出「抽得很順但其實是壞的」頁面，只把這些送去 OCR
+- **文字層要看過才算數** — 原生文字層會**說謊**：舊 OCR 讀錯、字型對照表壞掉、文字整整錯位一頁，每個字元看起來都正常。程式只做兩個便宜的檢查（前 5 頁幾乎沒有字、抽樣頁多半是怪字元）來決定要不要先送 OCR，通過不代表文字正確。所以轉完後由 AI 看大約 20 頁，圖片和文字放在一起比：每十二分之一本書隨機一頁，再加 8 頁和整本書最不像的（`converter/page_check.py`）。沒看過的書會被點名「還沒檢查」
 - **雙欄閱讀順序** — line-level 欄位分群重建雙欄的真實閱讀順序，並保留 exact-fallback，讓單欄頁面與最單純的抽取結果 byte-identical（`T2N_COLUMN_SORT=0` 可關閉）
 - **欄間距不在正中央時，先量再切**（0.9.0）— 欄位排序過去一律從頁面正中央切開。BMJ 這類頁面的欄間距在寬度 0.59 處，左欄每一行都跨過中線，輸出變成左右欄一行一行交錯（某篇論文 1,348 對相鄰正文行有 1,005 對跨欄）。現在先從欄寬的行量出真正的欄間距；中線切法會把行分錯邊時，該頁改用單純抽取（等於它的 `T2N_COLUMN_SORT=0` 輸出）（`T2N_COLUMN_GUTTER_CHECK=0` 恢復舊輸出）
 - **章節檔從標題那一行開始**（0.9.0）— 過去書籤切在該頁頂端，上一章的最後一句會掉進下一章的檔案。現在從印著章名的那一行切（正上方的 `Chapter 5`／`PART II` 標籤一起帶走），上面的文字留在上一個檔。作者 285 本書的 corpus 中有 142 本書的相鄰檔案之間有文字搬動（`T2N_SPLIT_AT_HEADING=0` 恢復舊輸出）
@@ -201,7 +231,7 @@ PyMuPDF 文字抽取，每頁約 130 毫秒。三個不那麼直覺的設計：
 - **整本書表格失敗偵測** — 表格遺失是雙峰分布：一本書要嘛抽得好好的，要嘛整本無聲全滅。若 `pdfplumber` 讀到 0 頁而 `fitz` 開得起來，或整本有 ≥10 個表格 caption 卻抽出 0 張表，轉檔報告與 markdown 本身都會出現明確警告，而不是什麼都沒有。純偵測，不改變抽取行為。在本語料庫 34 本零表格書中觸發 22 本，正常抽表的書則一本都不誤報（`T2N_BOOK_TABLE_CHECK=0` 可關閉）
 - **書層級表格可靠度旗標** — 有些書天生對表格抽取充滿敵意：當一本書很大比例的表格觸發結構 QC flag 時，個別的 `⚠️` 標記無法傳達出「*整本書*的表格都不可信」。QC gate 看得到結構、看不到「值綁到錯的列」的錯綁，因此高 flag 率正是「這裡任何一張表沒對過 PDF 都別信」的代理指標。觸發判準是**內容遺失**而非「任何 QC flag」：6 本試點實測顯示，任何-flag 率在每本密集臨床書都落在 39-64%，根本分不出好壞；而 content-retention（頁面文字層有、卻沒進到任何 cell 的文字）則是 40/27/17/12/2/0%。若一本書 ≥`BOOK_CONTENT_LOSS_RATE`（25%）的表格（且至少 10 張）有內容遺失，markdown 最上方會掛一個 `> [!caution]` banner，告訴下游 LLM 每張表都要對照原始 PDF 查核，並把 `reliability_flagged` / `content_loss_rate` / `flag_rate` 寫進 per-book 統計。純偵測。
 
-掃描書與字型損壞的書會落入 **OCR 階梯** — Surya → PaddleOCR-VL → 本地視覺模型 → 大模型視覺（真正的最後手段）。*偵測*訊號是逐頁的（字元密度、字型風險旗標、領域樣式落空）；但目前實作的*路由*決策是**以整本書為單位**：一個 PDF 在 `--batch-dir` 執行中觸發檢查，整份檔案就送去 OCR，不是逐頁切換。逐頁路由是未來工作，所以請別把這個階梯讀成「同一本書內已經在混用引擎」。專案**附一份參考 OCR adapter**（`converter/surya_adapter.py`，對應 Surya 0.22.x），介面有明文規格，換別的引擎不必動到 converter — 見 [`docs/surya-adapter.md`](docs/surya-adapter.md)，裡面也寫了**第一次啟動前就該設好的推論伺服器記憶體上限**。階梯本身詳見 [`docs/ocr-ladder.md`](docs/ocr-ladder.md)，內含**硬體分級的模型選擇表**（無 GPU／Apple Silicon／NVIDIA 8GB／16GB+），讓你按自己的 VRAM 選引擎與 ollama 模型，而不是轉到一半 OOM。
+掃描書與字型損壞的書會落入 **OCR 階梯** — Surya → PaddleOCR-VL → 本地視覺模型 → 大模型視覺（真正的最後手段）。`--batch-dir` 的自動路由**以整本書為單位**：一個 PDF 觸發兩個便宜檢查之一，整份檔案就送去 OCR，工具不會自己在同一本書裡混用引擎。只有幾頁壞掉時，用 `page_check.py replace` 換掉那幾頁，其他頁一個位元組都不動。沒有顯示卡的電腦可以用 RapidOCR（每頁約 5 秒）。專案**附一份參考 OCR adapter**（`converter/surya_adapter.py`，對應 Surya 0.22.x），介面有明文規格，換別的引擎不必動到 converter — 見 [`docs/surya-adapter.md`](docs/surya-adapter.md)，裡面也寫了**第一次啟動前就該設好的推論伺服器記憶體上限**。階梯本身詳見 [`docs/ocr-ladder.md`](docs/ocr-ladder.md)，內含**硬體分級的模型選擇表**（無 GPU／Apple Silicon／NVIDIA 8GB／16GB+），讓你按自己的 VRAM 選引擎與 ollama 模型，而不是轉到一半 OOM。
 
 ### 第二關 · 切塊 — 切成可語意搜尋的單位
 
@@ -261,7 +291,7 @@ PyMuPDF 文字抽取，每頁約 130 毫秒。三個不那麼直覺的設計：
 ## 目錄結構
 
 ```
-converter/    PDF/EPUB → markdown（convert.py — 靜默失敗偵測＋雙欄排序＋表格閘門）
+converter/    PDF/EPUB → markdown（convert.py）、看頁與換頁（page_check.py）
 figures/      圖片抽取 + 決定論 QC 閘門 + 雜訊前置閘（進入點 figure_remap.py）
 citations/    章節引用回查——證明每個「Author Ch.N」真的指向存在的章節
 skills/       可直接放入 Claude Code 的 skill 定義（textbook-to-md、figure-remap）
@@ -303,9 +333,10 @@ pull、重裝相依套件，並摘要你的版本之後 `CHANGELOG.md` 的變更
 ## 限制
 
 - 抽圖（第 5 關）仍是實驗性質，不是每本書都能處理；QC 閘門沒過時它選擇拒絕而不是亂猜。
-- OCR 是「整本書」為單位分流，不是逐頁；只有幾頁是掃描的書也會整本走 OCR。
+- 檢查是抽樣，大約 20 頁。只壞 1 頁數字編碼時，「最不像的 8 頁」在 49 本真書裡 49 本都抓到；但只有 1 頁文字錯位，或只有 1 頁輕微錯字，只抓到 3–4 本。這兩種錯佔整本一成時，光靠 12 個隨機頁仍有 9–28% 的機率漏掉。
+- 自動送 OCR 以「整本書」為單位，不是逐頁；只壞幾頁時，事後單獨換掉那幾頁。
 - QC 閘門看得到表格結構，看不到「數值被放到錯的列」。高風險表格只會被標記待覆核（需自行開啟），不會自動修正；劑量與閾值請對照 PDF。
-- 轉出來的文字品質取決於 PDF。掃描或字型損壞的書要走 OCR 階梯，實務上需要 GPU 或 Apple Silicon。
+- 轉出來的文字品質取決於 PDF。掃描或字型損壞的書要靠 OCR：有表格或很難讀的掃描檔，需要顯示卡或 Apple Silicon；一般內文用處理器就可以（RapidOCR）。
 - 不附任何教科書內容，也不含索引器；語意搜尋要靠 ask-your-library。
 - 必要依賴 PyMuPDF 是 AGPL-3.0（見英文版的授權說明）。
 

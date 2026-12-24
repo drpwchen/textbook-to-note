@@ -218,6 +218,31 @@ single block — no downstream sort can recover that. The same page redrawn at r
 density (24 tight lines per column) segmented perfectly. If you are validating an adapter,
 use a page that looks like a real one.
 
+## Alternative adapter: RapidOCR (no graphics card)
+
+`converter/rapidocr_adapter.py` satisfies the same contract with [RapidOCR](https://github.com/RapidAI/RapidOCR)
+(Apache-2.0): the PaddleOCR text-line models on the processor. The models come inside the package; the venv is
+about 320 MB. From the tool folder:
+
+```bash
+python3 -m venv ocr-venv                                     # Windows: py -m venv ocr-venv
+ocr-venv/bin/python -m pip install rapidocr onnxruntime      # Windows: ocr-venv\Scripts\python
+export SURYA_VENV_PY="$PWD/ocr-venv/bin/python"              # Windows: ocr-venv\Scripts\python.exe
+export SURYA_ADAPTER="$PWD/converter/rapidocr_adapter.py"
+```
+
+Measured on Windows 11, 12 threads, rapidocr 3.10.1 with its default PP-OCRv6 small models, end to end through
+`--batch-dir --force-surya`, on pages rendered at 110 DPI from a clean PDF:
+
+| | English textbook, 8 pages | Traditional Chinese, 4 pages |
+|---|---|---|
+| Time | 5.0 s/page | 4.0 s/page |
+| Words / characters not found on the page | 0–1.3% on 6 pages, 3.4% and 14.8% on the other two | 0% |
+
+What was missing on most pages is the running header. On the 14.8% page two lines of body text came out as
+nonsense, so look at the pages here too. The Chinese pages were set in one clean font; a real scan is
+harder. It reads lines and nothing else: no tables (the cells come out as loose lines) and no headings.
+
 ## Alternative adapter: PaddleOCR-VL 1.8 (Traditional Chinese)
 
 `converter/paddleocr_vl_adapter.py` satisfies the same contract with PaddleOCR-VL 1.8. Install

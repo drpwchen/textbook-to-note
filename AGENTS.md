@@ -7,7 +7,12 @@ into structured, fully-cited notes in their personal knowledge vault
 to be deployed **by you**, an AI coding agent, working directly with the
 user rather than requiring them to hand-run every script themselves.
 
-Read this file fully before doing anything. Then work through the steps
+**The user has a book and wants it readable, or in the library** ("把這本書轉成你能讀的，收進書庫"), and
+`.venv` exists in this folder? Then this file is not your task: follow "One sentence: a PDF into the
+library" in [`skills/textbook-to-md/SKILL.md`](skills/textbook-to-md/SKILL.md) (`{REPO}` is this folder) and
+ask nothing about profiles. Without `.venv`, do Step 2 first, then the same.
+
+For a setup, read this file fully before doing anything. Then work through the steps
 below in order, checking in with the user at the marked decision points.
 
 ## What you're setting up
@@ -129,8 +134,10 @@ python converter/convert.py "path/to/one.pdf" --book-label "Author Title — Ch.
 If the book has a glossary, add `--glossary-pairs`: some PDFs store all terms before all definitions,
 and without the flag they come out as two separate lists.
 
-Check the output markdown for:
-- Readable, non-garbled text
+Then compare pages with their images, as in steps 2–4 of "One sentence: a PDF into the library" in
+[`skills/textbook-to-md/SKILL.md`](skills/textbook-to-md/SKILL.md): `[OK]` and a readable first page do not
+show that the text is what is printed. A book nobody looked at works too, and is named as not checked at the end
+of each run. Also check the markdown for:
 - `<!-- page N -->` markers present
 - Any `<!-- REF: Fig. X.Y → ... -->` markers where the source mentions
   figures
@@ -159,8 +166,8 @@ state.
 
 ## Step 4.5: OCR — only if Step 4 actually came out wrong
 
-**Skip this entire step unless the Step 4 output is genuinely garbled or
-mostly empty.** If the markdown is readable, the pipeline is working as
+**Skip this entire step unless looking at the pages in Step 4 showed bad ones, or
+the book is a scan.** If the pages are good, the pipeline is working as
 designed and there is nothing here for you to install. Installing an OCR
 engine "to be safe" is the single most expensive mistake you can make during
 setup: it pulls in a heavyweight ML stack plus a multi-GB model download, and
@@ -169,12 +176,11 @@ without it.
 
 Routing to OCR exists **only** in the `--batch-dir` path (scan-only PDF, silent
 `fitz` failure, or `--force-surya`); the single-file path never invokes OCR.
-Diagnose first (can you select text on a bad page? garbled font encoding vs a
-true scan), then size the engine to the hardware via
+Ask the user before installing an engine, size it to the hardware via
 [`docs/ocr-ladder.md`](docs/ocr-ladder.md) and set it up per
-[`docs/surya-adapter.md`](docs/surya-adapter.md). The full procedure — diagnosis
-steps, engine setup, the `--force` re-run and when to add `--force-surya` — is in
-[`docs/setup-details.md`](docs/setup-details.md#step-45--ocr-routing-diagnosis-engine-setup-re-run).
+[`docs/surya-adapter.md`](docs/surya-adapter.md) (one engine there needs no graphics card). Single pages
+can be redone without touching the rest. The details are in
+[`docs/setup-details.md`](docs/setup-details.md#step-45--ocr-routing-engine-setup-re-run).
 **Read it before installing anything.**
 
 ## Step 5: (Profile C only) Hand the corpus to ask-your-library
@@ -239,6 +245,8 @@ during initial setup:
   hit. Never `Read` an entire `full_text.md` or a whole chapter file into
   context — a single book can be well over 1M tokens, and reading it whole
   defeats the entire point of converting to a searchable corpus.
+- Checking a converted book means looking at about 20 pages, not reading it. Past 60 page
+  images of one book, state the cost and get a yes first (`converter/page_check.py` stops there).
 - Frontier-vision figure escalation (ladder step 5 in `docs/ocr-ladder.md`)
   is per-figure opt-in and capped — at most a small fixed number of
   escalations per note. Prefer leaving a `<!-- TODO: figure -->` placeholder
@@ -248,8 +256,8 @@ during initial setup:
 ## Ongoing use
 
 Once set up, the day-to-day loop is:
-1. New textbook arrives → `converter/convert.py` (or batch-dir for several
-   at once)
+1. New textbook arrives → "One sentence: a PDF into the library" in
+   `skills/textbook-to-md/SKILL.md` (several at once: `--batch-dir`, then the same check for each)
 2. User wants a note on a topic → run the note-writing workflow
 3. Note needs a figure mid-conversation, outside the full workflow → call
    `figure_remap.py extract` directly per `skills/figure-remap/SKILL.md`

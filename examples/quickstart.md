@@ -95,6 +95,10 @@ Expected:
 Converted: 1 | Failed (Surya unavailable): 0 | Errors: 0
 ```
 
+The last line, `Not checked against the pages: …`, says that nobody has compared the text with the page
+images yet. The book works all the same; to have it checked, tell Claude Code "check this book"
+(about 20 pages are sent to Anthropic).
+
 The markdown lands in `output/OpenStax_Anatomy-and-Physiology-Ch1_1e_2013/`, with a
 `<!-- page N -->` marker at each PDF page.
 
@@ -191,7 +195,8 @@ the PowerShell block of step 1 is not run there.
 
 ## Next
 
-- Your own books: drop PDFs into `books/` and repeat steps 2–3 without `--split-config`.
+- Your own books: put a PDF into `books/` and tell Claude Code "make books/<file>.pdf readable for you and put
+  it into the library": it converts, checks and files the book. By hand: steps 2–3 without `--split-config`.
 - Structured notes and figure extraction: install the skills — see
   [Install as a Claude Code plugin](../README.md#install-as-a-claude-code-plugin) — and read
   [`workflows/note-writing.md`](../workflows/note-writing.md).
@@ -278,7 +283,8 @@ cp examples/sample/OpenStax_Anatomy-and-Physiology-Ch1_1e_2013.pdf books/
 python converter/convert.py --batch-dir books --glossary-pairs
 ```
 
-應該看到 `33p, 5t, 40f, 3 pseudo-table rejected` 和 `Converted: 1`。markdown 在
+應該看到 `33p, 5t, 40f, 3 pseudo-table rejected` 和 `Converted: 1`。最後一行「還沒檢查文字和頁面是否相符」是說
+還沒有人拿文字跟頁面圖片對過；書照樣能用，要檢查就對 Claude Code 說「檢查這本書」（大約 20 頁會送到 Anthropic）。markdown 在
 `output/OpenStax_Anatomy-and-Physiology-Ch1_1e_2013/`，每個 PDF 頁開頭有 `<!-- page N -->`。
 
 ### 3 · 重切成 corpus（不到 1 秒）

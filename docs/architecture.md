@@ -91,9 +91,9 @@ a `full_text.md`, with:
   the source PDF without re-scanning it
 
 This step costs 0 LLM tokens — it is pure Python (`fitz` / `pdfplumber` /
-`pandoc` for EPUB). Pages that fitz cannot read reliably (scans, broken
-fonts) are automatically routed up the OCR ladder — see `docs/ocr-ladder.md`
-for the detection heuristics and fallback order.
+`pandoc` for EPUB). Books that trip one of two cheap checks (scans, some broken
+fonts) go up the OCR ladder as a whole. The checks cannot tell whether the text is what is
+printed: an agent compares about 20 pages with their images afterwards — see `docs/ocr-ladder.md`.
 
 Output lives in a flat markdown corpus, one folder per book:
 

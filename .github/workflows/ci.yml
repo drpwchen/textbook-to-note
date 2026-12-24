@@ -68,6 +68,7 @@ jobs:
           python test_update_check.py
           python test_install_requirements.py
           python test_first_run.py
+          python test_page_check.py
       - name: Run figures contract tests
         shell: bash
         working-directory: figures
@@ -122,22 +123,22 @@ jobs:
           grep -F "config valid 10 files" "$RUNNER_TEMP/quickstart.log"
           grep -F "1/1 books pass" "$RUNNER_TEMP/quickstart.log"
       # The beginner path of README.md, as printed there: its own venv, no activation
-      - name: README beginner steps 3-4 (macOS / Linux)
+      - name: README beginner step 3 and the fallback commands (macOS / Linux)
         if: runner.os != 'Windows'
         shell: bash
         run: |
           rm -rf .venv output corpus
-          awk '/^### 3\. /{on=1} /^### 5\. /{on=0} on && /^```bash/{inb=1; next} inb && /^```/{inb=0; next} on && inb' README.md > "$RUNNER_TEMP/readme.sh"
+          awk '/^### 3\. /{on=1} /^### 4\. /{on=0} /^#### The sample chapter/{on=1} /^#### Your own books/{on=0} on && /^```bash/{inb=1; next} inb && /^```/{inb=0; next} on && inb' README.md > "$RUNNER_TEMP/readme.sh"
           cat "$RUNNER_TEMP/readme.sh"
           bash -e "$RUNNER_TEMP/readme.sh" 2>&1 | tee "$RUNNER_TEMP/readme.log"
           grep -F "Converted: 1" "$RUNNER_TEMP/readme.log"
           grep -F "{'valid': 1}" "$RUNNER_TEMP/readme.log"
-      - name: README beginner steps 3-4 (Windows PowerShell 5.1, scripts disabled)
+      - name: README beginner step 3 and the fallback commands (Windows PowerShell 5.1, scripts disabled)
         if: runner.os == 'Windows'
         shell: bash
         run: |
           rm -rf .venv output corpus
-          awk '/^### 3\. /{on=1} /^### 5\. /{on=0} on && /^```powershell/{inb=1; next} inb && /^```/{inb=0; next} on && inb' README.md | tr -d '\r' > readme-steps.txt
+          awk '/^### 3\. /{on=1} /^### 4\. /{on=0} /^#### The sample chapter/{on=1} /^#### Your own books/{on=0} on && /^```powershell/{inb=1; next} inb && /^```/{inb=0; next} on && inb' README.md | tr -d '\r' > readme-steps.txt
           cat readme-steps.txt
           powershell.exe -NoProfile -ExecutionPolicy Restricted -Command "Get-Content readme-steps.txt | ForEach-Object { Invoke-Expression \$_ }" 2>&1 | tee "$RUNNER_TEMP/readme.log"
           grep -F "Converted: 1" "$RUNNER_TEMP/readme.log"

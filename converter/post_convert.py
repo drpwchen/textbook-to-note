@@ -342,7 +342,8 @@ def run_resplit(plan, corpus: Path = None) -> list[str]:
                 if r not in walked:
                     walked[r] = resplit.PdfIndex([r])
             idx = resplit.PdfIndex.combine(walked[r] for r in roots)
-            rc = resplit.run(OUTPUT_BASE, corpus, roots, books=[book], force=force, pdf_index=idx)
+            rc = resplit.run(OUTPUT_BASE, corpus, roots, books=[book], force=force, pdf_index=idx,
+                             remind=False)
         except Exception as e:  # noqa: BLE001 — one book never aborts the chain
             print(f"  [FAIL] resplit {book}: {type(e).__name__}: {e}", flush=True)
             failed.append(book)
@@ -416,6 +417,8 @@ def refresh_corpus(corpus: Path) -> list[str]:
     failures += [f"figure link: {x}" for x in ensure_figure_links(corpus)]
     check_chapters(corpus, [b for b, _ in plan if b not in failed])
     failures += report_held(corpus)
+    import page_check
+    page_check.remind(page_check.unchecked(OUTPUT_BASE, [b for b, _ in plan if b not in failed]))
     return failures
 
 

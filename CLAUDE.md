@@ -4,7 +4,10 @@ This repo has three kinds of AI reader, and they need different files.
 
 **You are using the installed tool for a user** (writing a note, answering from their books,
 converting another book) → follow [`workflows/note-writing.md`](workflows/note-writing.md) for a
-note, and "Token guardrails" in [`AGENTS.md`](AGENTS.md) for anything that reads `corpus/`. Run
+note, "One sentence: a PDF into the library" in
+[`skills/textbook-to-md/SKILL.md`](skills/textbook-to-md/SKILL.md) (`{REPO}` there is this folder) to convert or
+check a book ("把這本書轉成你能讀的，收進書庫"),
+and "Token guardrails" in [`AGENTS.md`](AGENTS.md) for anything that reads `corpus/`. Run
 scripts with the Python in `.venv`. Do not edit the tool itself; nothing further on this page
 applies to you.
 

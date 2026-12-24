@@ -11,6 +11,7 @@ cache/
 __pycache__/
 *.pyc
 .venv/
+ocr-venv/
 venv/
 
 # Local config / secrets

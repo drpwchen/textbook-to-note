@@ -2731,10 +2731,13 @@ def source_problem(path, ocr: bool = False) -> str | None:
     return None
 
 
-SCAN_HELP = ("這本是掃描書或文字層壞掉，基本安裝讀不到字，所以沒有轉。最省事的做法是換成可以選取文字的電子版 PDF；"
-             "真的只有掃描檔，再請 AI 讀 docs/setup-details.md 的 Step 4.5 安裝 OCR（要另外下載好幾 GB）。"
-             " · This is a scan or has a broken text layer, so it was not converted. Use a PDF whose text "
-             "can be selected, or have your AI set up OCR (docs/setup-details.md, Step 4.5; several GB).")
+SCAN_HELP = ("這本是掃描書或文字層壞掉，基本安裝讀不到字，所以沒有轉。有三條路，依序考慮："
+             "①換成可以選取文字的電子版 PDF；②在自己電腦上做本機辨識，沒有顯示卡也可以"
+             "（docs/setup-details.md 的 Step 4.5）；③請 Claude 直接讀整本，先請它報花費。"
+             "對 AI 說「把這本書轉成你能讀的，收進書庫」，它會陪你選。"
+             " · This is a scan or has a broken text layer, so it was not converted. Three ways, in this order: "
+             "a PDF whose text can be selected; OCR on this computer, also without a graphics card "
+             "(docs/setup-details.md, Step 4.5); or let Claude read the whole book, after it told you the cost.")
 
 
 def save_progress(progress: dict):
@@ -3341,9 +3344,19 @@ def batch_dir_convert(root_dir: Path, force: bool = False, force_surya: bool = F
               f"(not marked completed; rerun after fixing): {surya_unavailable_reason()}")
         print(f"       {SCAN_HELP}")
     triage = write_batch_manifest(run_entries)
+    _remind_unchecked(OUTPUT_BASE, [e["book"] for e in run_entries])
     return {"converted": converted, "errors": errors, "surya_failed": surya_failed,
             "unreadable": unreadable,
             "triage": triage}
+
+
+def _remind_unchecked(root: Path, books: list):
+    """One line naming the books whose text nobody has compared with the pages yet."""
+    try:
+        import page_check
+    except ImportError:
+        from . import page_check
+    page_check.remind(page_check.unchecked(root, books))
 
 
 # === End-of-run triage (0.9.0) ===
@@ -3525,6 +3538,12 @@ def main():
                       "a scan, and the output is empty or nearly so. Use a PDF whose text can be selected, or see "
                       "docs/setup-details.md, Step 4.5.")
             print(f"Output: {out_path}")
+            out = Path(out_path).resolve()
+            if out.name == "full_text.md":
+                _remind_unchecked(out.parent.parent, [out.parent.name])
+            else:
+                import page_check
+                page_check.remind([out.name])
 
     else:
         parser.print_help()

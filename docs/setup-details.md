@@ -66,7 +66,7 @@ don't fit:
   of `figures/figure_qc_gate.py` (default `./output/figures`, inside the
   user's vault attachments folder if they want embeds to resolve)
 
-## Step 4.5 — OCR: routing, diagnosis, engine setup, re-run
+## Step 4.5 — OCR: routing, engine setup, re-run
 
 Know where the OCR path actually lives before you reach for it:
 
@@ -83,21 +83,12 @@ Know where the OCR path actually lives before you reach for it:
   invokes OCR at all. If a single-file conversion produced text, OCR was not
   involved and installing an engine will change nothing.
 
-If the output really is broken, diagnose before installing anything:
-
-1. Open the PDF in a normal viewer and try to select text on a bad page. Text
-   selects cleanly ⇒ it is a born-digital file and the problem is not OCR.
-2. Garbled-but-present text usually means a broken font encoding (CID /
-   Identity-H without ToUnicode, PUA codepoints) — the silent-failure case
-   the OCR ladder exists to catch.
-3. No selectable text at all ⇒ a true scan, and OCR is the right answer.
-
-Only for cases 2 and 3, read [`docs/ocr-ladder.md`](docs/ocr-ladder.md),
-including its "Choosing your hardware tier" table (CPU-only / Apple Silicon
-8GB / Apple Silicon 16GB+ / NVIDIA 8GB / NVIDIA 16GB+), and size the engine
-to the user's actual hardware before installing. On a CPU-only machine the
-honest answer is that scanned books are not locally OCR-able — say so rather
-than installing an engine that cannot finish a book.
+You are here because looking at the pages showed bad ones, or because the book is a scan. Which routes
+there are, and the three to offer the user for a scan, is in "One sentence: a PDF into the library" of
+[`skills/textbook-to-md/SKILL.md`](../skills/textbook-to-md/SKILL.md). Ask before installing anything.
+[`ocr-ladder.md`](ocr-ladder.md) has a table of what fits which computer. **Without a graphics card** take
+[RapidOCR](surya-adapter.md#alternative-adapter-rapidocr-no-graphics-card): two commands, about 320 MB, about 25
+minutes for 300 pages on a desktop. The rest of this step is about Surya, which wants a graphics card.
 
 Then set up the engine. A reference adapter for **Surya 0.22.x** ships as
 `converter/surya_adapter.py`; [`docs/surya-adapter.md`](docs/surya-adapter.md)
@@ -121,12 +112,11 @@ so without it the re-run is a no-op.
 python converter/convert.py --batch-dir "path/to/folder/with/that/book" --force
 ```
 
-Cases 2 and 3 are both auto-detected, so that command is usually enough. Add
-`--force-surya` only when auto-detection did *not* fire and the output is
-still bad — a text layer healthy enough to pass the check while being
-worthless (OCR-overlay scans, some digitized reprints). It forces OCR on
+Add `--force-surya` unless the last run named the book `SCAN` or `FITZ-FAIL`: a worthless
+text layer made of ordinary characters passes both checks. It forces OCR on
 every PDF under that directory, so point `--batch-dir` at a folder holding
-just the affected book.
+just the affected book. For some pages of a book only, use `page_check.py pages --pdf-only` and
+`replace` instead; the rest of the book stays as it is.
 
 ## Step 5 — Hand the corpus to ask-your-library
 

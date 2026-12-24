@@ -23,6 +23,7 @@ The flags, positional arguments and exit codes of:
   and their options
 - `converter/post_convert.py` (`t2n-post-convert`)
 - `converter/split_manifest.py --validate` (`t2n-split-validate`)
+- `converter/page_check.py` (`t2n-page-check`) and its exit codes; which pages it picks may change
 - `figures/figure_remap.py extract` and `extract-page`
 
 Every command line refuses a Python older than 3.10 with one line and exit code 2.

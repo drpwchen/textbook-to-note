@@ -4,8 +4,10 @@ description: >
   Convert PDF/EPUB textbooks to searchable markdown files for an AI agent's own reference.
   Use this skill whenever: (1) the user asks to convert a textbook/PDF chapter to markdown,
   (2) you need to search textbook content and no markdown version exists yet,
-  (3) batch-converting a set of reference books into a knowledge base.
-  This is a 0-token local conversion — no vision model needed.
+  (3) batch-converting a set of reference books into a knowledge base,
+  (4) the user wants a book put into the library or checked: "把這本書轉成你能讀的，收進書庫",
+  "檢查這本書", "make this book readable for you".
+  Conversion is local and costs no tokens; you then compare about 20 pages with their images.
 ---
 
 # Textbook-to-Markdown Converter
@@ -15,6 +17,93 @@ description: >
 > **Installed as a Claude Code plugin?** Then `{REPO}` is `${CLAUDE_PLUGIN_ROOT}` —
 > Claude Code fills in that path when the skill loads. If the previous line shows a
 > `$`-placeholder instead of a path, the skill was copied by hand: use the clone's path.
+
+## One sentence: a PDF into the library
+
+The user gives a PDF and says "把這本書轉成你能讀的，收進書庫", or something like it. The job is done when
+
+1. the book is in `CORPUS_DIR` and its text is what is printed on the pages,
+2. `page_check.py status <book>` prints `checked`, and
+3. the user has the report below.
+
+A conversion that ends with `[OK]` proves none of this: a PDF can carry a text layer that has nothing to do
+with its pages, and only somebody who sees both can tell. Use the Python in `{REPO}/.venv` and run
+from `{REPO}`; `python shared/config.py` prints the folders. `<book>` is the folder name under `OUTPUT_DIR`.
+
+**Ask only these three things**, otherwise go on without stopping: which way to take for a scan, permission
+to install an OCR engine, and the cost before you go over 60 page images of one book.
+
+### The way there
+
+1. **Convert**, unless `OUTPUT_DIR/<book>/full_text.md` is already there:
+   `python converter/convert.py "<the PDF>" --glossary-pairs`. "Almost no text was found" means a scan: see below.
+2. **Look.** `python converter/page_check.py pages <book>` picks 20 pages and writes `page_NNNN.png` and
+   `page_NNNN.txt`. Open every image and compare it with its text.
+   **A page is good when** all running text is there, in reading order, no number differs, and at most 1 word
+   (Chinese: 1 character) in 100 is wrong. Pictures, their inner labels and page decoration do not count.
+   Do not lower this to get done.
+3. **A bad page: find out how far it goes, then redo those pages and only those.** Look at more pages until
+   you can name the first and the last bad one, or know it is the whole book. Redo them with any tool below,
+   put them in with `replace`, look at 12 of them again (all, when fewer), and go on until they are good.
+   There is no limit on the number of tries. Stop when every tool that works on this computer has been tried,
+   or when two changes of tool in a row made nothing better. Keep the best text, then
+   `python converter/page_check.py give-up <book> --pages LIST` empties the pages that are still not good and
+   says so in the text, so that no search finds garbage. If that would be the whole book, do not put it into
+   the library: offer the three ways for a scan.
+4. **Record**: `python converter/page_check.py record <book> --looked LIST --bad none`. It refuses while
+   something is left to do and says what.
+5. **Library**: `python converter/convert.py --resplit <OUTPUT_DIR> --out <CORPUS_DIR> --pdf-root <folder of the
+   PDF> --book <book>`. Add `--force` when the book is already in there and its text changed, and
+   `--split-config FILE` when a `_split_config.json` lies next to the PDF. `invalid` means that the chapter
+   names or borders are not certain while the text is complete: fix it with a split config if the cause is plain
+   (`docs/corpus-maintenance.md`), otherwise say so in the report. With `VAULT_SEARCH_DIR` set, run
+   `python converter/post_convert.py --index` instead.
+6. **Report** in the user's language, short:
+   - how many pages the book has and how many you looked at (it is a sample: a few bad pages can be missed)
+   - pages in doubt or unreadable, or that there are none; if the old text layer was not used, say so
+   - that the pages you looked at were sent to Anthropic (or your provider) and the others were not
+   - one example of how to ask this book a question
+
+### Tools for redoing pages
+
+Which one helps depends on the book; try, look, compare.
+
+- **A local OCR engine**, when `SURYA_VENV_PY` and `SURYA_ADAPTER` are set. The pages stay on the computer.
+  `page_check.py pages <book> --pages LIST --pdf-only` writes `OUTPUT_DIR/_page_check/<book>/pdf/<book>_pages.pdf`;
+  then, with the environment variable `OUTPUT_DIR` set to a new empty folder for this one command,
+  `convert.py --batch-dir <that pdf folder> --force-surya` writes `<book>_pages/full_text.md` there.
+- **Another engine** behind the same two variables: `docs/surya-adapter.md` lists three, one of them for
+  computers without a graphics card.
+- **The converter's own switches**, for text that is right but out of order: `T2N_COLUMN_SORT=0`,
+  `T2N_COLUMN_GUTTER_CHECK=0`, for OCR `T2N_OCR_GUTTER=1`. Convert into another folder and take only the bad pages.
+- **Yourself**: type out the page from its image. Exact, but every page is sent to the provider and counts
+  towards the 60.
+- **A better PDF** of the same book from the user.
+
+`python converter/page_check.py replace <book> --pages 13-23 --from new.md --how "engine"` puts them in: `new.md`
+has one `<!-- page N -->` line before each page, counted from 1 or with the listed numbers. All other pages stay
+byte for byte as they were; the chapters are split again.
+
+### A scan, or a book whose text layer is useless throughout, and no OCR engine
+
+Do not install anything yet. Say what it is and offer these in this order, with the numbers for this book, then
+wait for the answer:
+
+1. **A PDF whose text can be selected**, if the user can get one. Free, best quality.
+2. **OCR on this computer.** Without a graphics card: RapidOCR, about 320 MB, about 5 seconds a page on a
+   desktop with 12 threads, several times that on an old laptop; it reads lines of text, tables come out as loose lines.
+   Nothing leaves the computer. With a graphics card see the table in `docs/ocr-ladder.md`.
+3. **You read the whole book from its images.** State the cost first: per 100 pages about 200,000 tokens in and
+   100,000 out, at least US$3 at the Claude Opus API list price of December 2026; on a subscription it counts
+   against the plan. All pages are sent to the provider.
+
+For 2, install the engine as in `docs/surya-adapter.md`, then `convert.py --batch-dir <folder with only this PDF>
+--force --force-surya`, and go on with step 2 above. For 3, convert as in step 1 (it leaves empty pages), write
+the images in portions with `pages <book> --pages 1-20 --user-agreed`, and `replace` each portion.
+
+### EPUB
+
+Convert it (`convert.py book.epub`), skip steps 2–4 (`status` prints `no pages to check`), go on with step 5.
 
 ## Purpose
 
@@ -90,12 +179,13 @@ up `.epub` files automatically.
   (`OUTPUT_DIR` from `shared/config.py`; default `./output`)
 - Produces `full_text.md` (complete with `<!-- page N -->` markers) plus a
   chapter split
+- Ends by naming the books whose text nobody has compared with the pages yet
 - **Chapter-splitting priority**: PDF bookmarks → pattern detection →
   force-split (every 30 pages)
-- **Auto-routes OCR-needed PDFs** to the local OCR engine (GPU). Two
-  triggers: (1) a page is scan-only (near-zero extractable characters); (2)
-  fitz-silent-failure is detected (see `docs/ocr-ladder.md`). Falls back to
-  skip-with-explanation if the OCR environment is missing. Output is
+- **Sends a PDF to the local OCR engine** on two cheap signs: (1) fewer than 100
+  characters on the first 5 pages together; (2) mostly unusual characters on 5
+  sampled pages. Passing them does not mean that the text is right. Without an
+  OCR engine such a book fails with an explanation. Output is
   `full_text.md` with page markers, and a chapter split is *attempted* on the
   OCR'd text too (numbered-heading patterns often survive OCR); it is
   best-effort and simply yields no chapters when heading detection fails
@@ -210,19 +300,7 @@ Only count the **first occurrence** of each unique chapter number — track a
 - Chapter files: `ch01_Chapter_Title.md`, `ch00_Front_Matter.md`
 - Forced splits: `pages_0001-0030.md`
 
-## Quality verification
-
-After conversion, check:
-- **Total words < 500** for a book → likely scanned; batch-dir auto-routes
-  to OCR. If it ran the text-extraction path anyway, the OCR-trigger
-  heuristic missed and needs tuning
-- **Single file > 500K words** → chapter detection failed, re-split needed
-- **0 chars extracted from sample pages** → pure scan; batch-dir handles
-  this automatically. Single-file mode does not auto-route — use batch-dir
-  on a temp folder for OCR needs
-- **Garbled glyphs** (high char count, mostly private-use-area codepoints)
-  → CID-encoded font without a Unicode map; detected by the silent-failure
-  check, auto-routes to OCR in batch-dir
+## Citing
 
 Always cite with year when referencing converted content:
 `(Author 2e, 2021)`, not just `(Author)`.

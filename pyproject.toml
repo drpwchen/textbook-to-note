@@ -25,6 +25,7 @@ dependencies = [
 t2n-convert = "converter.convert:main"
 t2n-post-convert = "converter.post_convert:main"
 t2n-split-validate = "converter.split_manifest:main"
+t2n-page-check = "converter.page_check:main"
 
 [tool.setuptools]
 # The modules import their siblings by plain name (they put their own folder on sys.path),

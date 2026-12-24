@@ -1,6 +1,9 @@
 # page-check-one-sentence
 
-Tier 2 (touches OCR routing). **Draft, not approved.** No code has been changed.
+Tier 2 (touches OCR routing). **Approved 2026-12-24** by the maintainer, with one change: redoing bad
+pages is bounded by the result and has a fallback, not by three rounds. Decisions: an unchecked book may
+enter the library with a reminder; 20 pages per book; a model may read a whole scan once the user agreed
+to the stated cost.
 
 ## Why
 
@@ -47,7 +50,8 @@ rule for any of them.
   the book is done. Twelve are random, one from each twelfth of the book; eight are the pages least like
   the rest of the same book.
 - When a page is bad, the agent finds how far the damage goes, redoes those pages by whatever route
-  works, and looks again. Pages that cannot be saved are named to the user and marked in the text.
+  works, and looks again until they are good. When every usable route was tried, or two changes in a row
+  did not help, it keeps the best text; pages still not good are marked in the text and named to the user.
 - One sentence ("把這本書轉成你能讀的，收進書庫") runs all of it, through the existing
   `textbook-to-md` skill.
 - The documents state the goal, what counts as good, and the tools. They stop prescribing a diagnosis.
@@ -83,9 +87,12 @@ rule for any of them.
   carrying its neighbour's text and 12 of 33 for mild misreadings. Small damage of those two kinds can
   be missed, and the report to the user must not claim otherwise.
 - The images and text of the looked-at pages go to the model provider. Today conversion sends nothing.
-- The ranking has been tried on one 33-page chapter. It needs the 50-book run in `tasks.md`.
+- The ranking was run on 50 real books (28,960 pages): no error, no book stopped, at most 18 s per book. Pages
+  with next to no text filled all 8 places in many of them, so they may now take 3. With one damaged
+  page per book, the 8 pages then caught number codes in 49 of 49 books (13 before), wrong letters in 18 (6),
+  an emptied page in 36 (40), a neighbour's text in 4 (3) and mild misreadings in 3 (2).
 
 ## Affected specs
 
-- `openspec/specs/conversion/spec.md`: seven requirements added; "Silent extraction failure is
+- `openspec/specs/conversion/spec.md`: eight requirements added; "Silent extraction failure is
   detected, not trusted" and "OCR is a ladder with the frontier model last" modified.

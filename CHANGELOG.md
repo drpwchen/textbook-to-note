@@ -10,6 +10,45 @@ project used loose semantic versioning; from 1.0.0 it follows Semantic Versionin
 what is covered, and why a change to default output is a minor version, is in
 [`docs/versioning.md`](docs/versioning.md).
 
+## [Unreleased] — One sentence puts a book into the library, and broken text is found by looking
+
+**Existing corpora do not change.** Conversion writes the same files as before, and books already in a
+library are not checked again.
+
+### Added
+- **"把這本書轉成你能讀的，收進書庫"** ("make this book readable for you and put it into the library") does the
+  whole job in Claude Code: convert, compare about 20 pages with their images, redo bad pages, file the book
+  and report. The goal, what counts as a good page and the tools are in `skills/textbook-to-md/SKILL.md`. It
+  asks only which way to take for a scan, before it installs an OCR engine, and before it looks at more than
+  60 pages of a book.
+- **`converter/page_check.py`** (`t2n-page-check`): `pages` writes page images next to their text, `record` and
+  `status` keep what was looked at, `replace` changes single pages and leaves all others byte for byte as they
+  were, `give-up` empties pages that cannot be read, so that a search does not find garbage. It
+  judges nothing and stops no book. The 20 pages are one random page from each twelfth of the book and the 8
+  least like the rest of it. Fifteen books with broken or missing text layers were made from the sample; twelve
+  of them used to be filed as `OK`.
+- **OCR without a graphics card**: `converter/rapidocr_adapter.py`, opt-in through the existing adapter
+  contract. 4–5 seconds a page on a 12-thread desktop, against about 100 for Surya on the processor. It reads lines of
+  text, no tables. See `docs/surya-adapter.md`.
+
+### Changed
+- `--batch-dir`, a single-file conversion, `--resplit` and `post_convert.py` end with one line naming the books
+  whose text nobody has compared with the pages. Exit codes are unchanged.
+- The message for a scan names three ways out instead of one.
+- The beginner path of both READMEs uses the sentence; the commands are kept as a fallback.
+- **What leaves your computer:** the pages Claude looks at are sent to Anthropic. The scripts
+  themselves still send nothing, and running them by hand works as before.
+
+### Removed
+- Descriptions of checks the program never had: per-page scores for garble, density and font risk that
+  send single pages to OCR (both READMEs, `docs/ocr-ladder.md`), and the "Quality verification" list of the
+  skill.
+
+### Known limitations
+- It is a sample. In 49 real books with one damaged page each, the 8 odd pages caught number codes in all 49 and an
+  emptied page in 36, but a page with its neighbour's text in 4 and light misreadings in 3.
+- RapidOCR was measured on 12 clean rendered pages, not on real scans.
+
 ## [1.1.0] — 2026-12-24 — A path for people who have never programmed, and figures that are the right figure
 
 **Existing corpora change** only for books with three-column pages (see below): re-convert them,

@@ -44,7 +44,8 @@ ROOT_FILES_NOT_COPIED = {"_chapter_index.json", "batch_progress.json", "conversi
                          "INDEX.md", "already_converted.json", REPORT_NAME, CORPUS_MARKER_NAME}
 # batch bookkeeping is never corpus content, at any depth (a guideline run with
 # OUTPUT_DIR=<corpus>/_Guidelines leaves its batch_progress.json inside the _Guidelines folder)
-BOOKKEEPING_NOT_COPIED = {"batch_progress.json", "conversion_summary.json", "already_converted.json"}
+BOOKKEEPING_NOT_COPIED = {"batch_progress.json", "conversion_summary.json", "already_converted.json",
+                          "_page_check.json"}
 SPLIT_NAME_RES = (
     re.compile(r"^ch\d{2,}[a-z]?(_[A-Za-z0-9_]*)?\.md$"),
     re.compile(r"^pages_\d{4}-\d{4}\.md$"),
@@ -1044,9 +1045,10 @@ def ensure_corpus_marker(out: Path) -> None:
 
 
 def run(corpus, out, pdf_roots, books=None, split_config=None, pdf_map=None, force=False,
-        pdf_index=None) -> int:
+        pdf_index=None, remind=True) -> int:
     """`pdf_index`: a PdfIndex already built over `pdf_roots` (a caller resplitting book by book
-    passes one so the roots are walked once per run, not once per book)."""
+    passes one so the roots are walked once per run, not once per book). `remind`: end with the line
+    naming the books whose text nobody compared with the pages (such a caller prints it itself)."""
     corpus, out = Path(corpus), Path(out)
     if not corpus.is_dir():
         print(f"[resplit] corpus not found: {corpus}", file=sys.stderr)
@@ -1070,7 +1072,7 @@ def run(corpus, out, pdf_roots, books=None, split_config=None, pdf_map=None, for
             if p.is_file() and p.name not in ROOT_FILES_NOT_COPIED and \
                     (force or not (out / p.name).exists()):
                 shutil.copyfile(p, out / p.name)
-    tally = {}
+    tally, done = {}, []
     for d in sorted(corpus.iterdir(), key=lambda p: p.name.lower()):
         if not d.is_dir() or sm.is_tooling_dir(d.name) or (books and d.name not in books):
             continue
@@ -1097,8 +1099,13 @@ def run(corpus, out, pdf_roots, books=None, split_config=None, pdf_map=None, for
         report_path.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
         st = r["status"] if r["status"] != "ok" else ("valid" if r.get("valid") else "invalid")
         tally[st] = tally.get(st, 0) + 1
+        if r["status"] == "ok":
+            done.append(d.name)
         extra = r.get("reason") or (",".join(r.get("errors", [])) or "")
         print(f"{d.name}: {r.get('split_method', r['status'])} {st} "
               f"{r.get('stats', {}).get('files', '')} files {extra}", flush=True)
     print(f"[resplit] {tally}", flush=True)
+    if remind:
+        import page_check
+        page_check.remind(page_check.unchecked(corpus, done))
     return 0
