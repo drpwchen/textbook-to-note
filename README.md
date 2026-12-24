@@ -6,7 +6,28 @@ Turn your own PDF textbooks into an AI-searchable knowledge base and structured,
 
 **[繁體中文說明，含沒寫過程式也能照做的步驟 → README.zh-TW.md](README.zh-TW.md#第一次用從零到第一份筆記)**
 
-**Never programmed? → [From nothing to your first note](#first-time-from-nothing-to-your-first-note).** At home in a terminal? → [5-minute quickstart](examples/quickstart.md). Skills as a plugin: [Install as a Claude Code plugin](#install-as-a-claude-code-plugin).
+**Which of these are you?**
+
+| What you have | Your way in |
+|---|---|
+| A Windows or Mac computer and a paid Claude plan (Pro or higher) | **[From nothing to your first note](#first-time-from-nothing-to-your-first-note)**. No programming needed: paste and follow, about 30 minutes. |
+| Only a phone or tablet, a free Claude account, or a computer you may not install things on | You cannot finish those steps. Take the **no-install route** below; it needs a browser and a Google account. |
+| ChatGPT, Gemini or another subscription, but no paid Claude plan | The steps are written for Claude Code and have not been tried with another AI, so we cannot promise that they work. Start with the **no-install route**. |
+| You are at home in a terminal | [5-minute quickstart](examples/quickstart.md), or [install as a Claude Code plugin](#install-as-a-claude-code-plugin). |
+
+**No-install route (Gemini Notebook, formerly NotebookLM)**
+
+1. Open [notebook.google.com](https://notebook.google.com/) in a browser, sign in with a personal Google account (a school or hospital may have switched it off for theirs) and create a new notebook.
+2. Upload a PDF as a source. For a first try, use [this sample chapter](https://github.com/drpwchen/textbook-to-note/raw/main/examples/sample/OpenStax_Anatomy-and-Physiology-Ch1_1e_2013.pdf) (the link downloads it).
+3. When the book shows up on the left, paste all of this into the chat box and press Enter:
+
+   ```text
+   From the OpenStax chapter, write a note on homeostasis: first the main point in one sentence, then one part on negative feedback and one on positive feedback, with a source for every point. End with three questions to test me, without the answers.
+   ```
+
+4. Click a source number in the note to jump to the original text and check it. For your own book, change the book, the topic and the parts.
+
+How it differs from this tool: **no printed page numbers**, and nobody checks whether the text inside the PDF is what is printed. The whole book is uploaded to Google; do not use files with patient data. One file can have up to 200 MB or 500,000 words. We did this in a desktop browser with a paid Google account and the Chinese version of the text above, and had a note in about a minute; phones and free accounts are untested and may look or behave differently.
 
 > 🧋 Saved you some time? [Buy me a drink](https://drpwchen.com/en/support/).
 
@@ -18,9 +39,9 @@ No programming needed. Once it is installed, one sentence to Claude ("make this 
 
 | | |
 |---|---|
-| **Computer** | Windows 10/11 or a Mac (Apple silicon or Intel). No graphics card needed. 1 GB of free disk. |
+| **Computer** | Windows 10/11 or a Mac (Apple silicon or Intel). Phones and tablets do not work. No graphics card needed. 1 GB of free disk. |
 | **Downloads** | Python, Claude Code, this tool (about 4 MB) and its packages (about 120 MB, 310 MB installed). |
-| **Cost** | The tool is free. Checking a book and writing notes use Claude Code, which needs a paid Claude plan (Pro or higher); a free account does not work. Putting one book into the library is estimated to use about as much of the plan as US$1–2 at API list prices. |
+| **Cost** | The tool is free. Checking a book and writing notes use Claude Code, which needs a paid Claude plan (Pro or higher); a free account does not work; ChatGPT and other subscriptions are untested. Putting one book into the library is estimated to use about as much of the plan as US$1–2 at API list prices. |
 | **What leaves your computer** | Converting runs on your computer. Checking does not: every page image and all text that Claude opens is sent to Anthropic. It starts with about 20 pages and opens more when it finds bad ones. It asks before going over 60 page images of one book; there is no such limit for text. **A scan, or a book whose text has to be recognised again, may be sent in full**, as the text of the whole book or as every page. In three trial runs with a 33-page chapter, Claude looked at 23 pages of the normal PDF (and read bits of text from the others), at all 33 pages of the one with a broken text layer, and at 24 pages of the scan plus the text of all 33. What it reads for a note or a question is sent too. Only what Claude never opens stays on your computer. If you do not want that, do not use the sentence; run [the commands yourself](#fallback-the-commands-without-claude), which send nothing from your book. The tool also asks GitHub at most once a day whether a new version exists, with none of your data. |
 | **Do not put in** | Patient records, reports, or anything that identifies a patient. |
 | **Which books work** | Best: PDFs whose text you can select with the mouse. The text inside old scans is often wrong; Claude notices and redoes those pages. When every page is only a picture, it gives you a choice of ways. Password-protected PDFs do not work. |
@@ -31,8 +52,8 @@ Go to [python.org/downloads](https://www.python.org/downloads/), press the downl
 
 ### 2. Download this tool
 
-1. [Download the ZIP](https://github.com/drpwchen/textbook-to-note/archive/refs/heads/main.zip) and unpack it in your Downloads folder, not in a folder that OneDrive or iCloud syncs.
-2. Open the unpacked folder until you see `README.md` and `requirements.txt`. This is the "tool folder" below.
+1. [Download the ZIP](https://github.com/drpwchen/textbook-to-note/archive/refs/heads/main.zip) and unpack it in your Downloads folder (Windows: right-click the ZIP → "Extract All"; Mac: double-click it), not in a folder that OneDrive or iCloud syncs.
+2. Open the unpacked folder until you see `README.md` and `requirements.txt` (Windows may show just `README` and `requirements`). This is the "tool folder" below.
 3. Open a terminal (a window for typing commands) in the tool folder:
    - **Windows 11**: right-click an empty spot in the folder → "Open in Terminal". **Windows 10**: click the address bar of File Explorer, type `powershell`, press Enter.
    - **Mac**: open the Terminal app, type `cd` and a space, drag the tool folder into the window, press Enter.
@@ -171,8 +192,37 @@ Put the PDFs in `books` and run these two lines. For a book over 200 pages the t
 | `invalid` in the output | The chapters of this book were not split exactly, but all the text is there. Go on, and check the chapter names yourself. |
 | Claude reports citations as `UNVERIFIABLE` | The small tool that checks chapter references does not recognise the book's name. It does not mean they are wrong; check the page numbers against the PDF. |
 | `An Application Control policy has blocked this file` | See [this section](examples/quickstart.md#windows-an-application-control-policy-has-blocked-this-file). |
-| `claude` not found | Open a new terminal. If that fails, see [Claude Code's troubleshooting](https://code.claude.com/docs/en/troubleshoot-install). |
+| `claude` not found: Windows says `The term 'claude' is not recognized`, a Mac `command not found: claude` | Close all terminal windows and open a new one in the tool folder. If that fails, follow "`claude` not found" below the table. |
 | Anything else | Type `claude` in the tool folder, paste the whole message and ask it to fix the problem. |
+
+**`claude` not found**: usually it is installed, but the computer does not know where to look. The installer may only mention this and leave the setting to you. You do it once.
+
+Windows, one line at a time in the terminal:
+
+1. See whether it is there:
+
+   ```powershell
+   Test-Path "$env:USERPROFILE\.local\bin\claude.exe"
+   ```
+
+   `False` means that the installation did not work: repeat it as in step 4. With `True`, go on.
+2. Add its place to the list where the computer looks. Paste the two lines one after the other; the second can take half a minute. They print nothing when they work:
+
+   ```powershell
+   $currentPath = [Environment]::GetEnvironmentVariable('PATH', 'User')
+   [Environment]::SetEnvironmentVariable('PATH', ("$currentPath;$env:USERPROFILE\.local\bin" -replace ';+', ';').TrimStart(';'), 'User')
+   ```
+
+3. Close all terminal windows, open a new one in the tool folder and type `claude`.
+
+Mac, one line at a time in the Terminal app, then type `claude` (taken from the official page, not tried on a Mac by us):
+
+```bash
+echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
+source ~/.zshrc
+```
+
+If it still fails, see [Claude Code's troubleshooting](https://code.claude.com/docs/en/troubleshoot-install).
 
 ## Why I built this
 

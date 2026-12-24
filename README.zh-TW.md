@@ -4,7 +4,28 @@
 
 [English README → README.md](README.md)
 
-**沒寫過程式？→ [從零到第一份筆記](#第一次用從零到第一份筆記)**，照著貼就能做完。熟悉終端機的人看 [5 分鐘快速上手](examples/quickstart.md#繁體中文快速上手)；skill 以 plugin 安裝：[以 Claude Code plugin 安裝](#以-claude-code-plugin-安裝)。
+**先看你是哪一種人：**
+
+| 你有什麼 | 走這條 |
+|---|---|
+| Windows 或 Mac 電腦，加上付費的 Claude（Pro 以上） | **[從零到第一份筆記](#第一次用從零到第一份筆記)**。沒寫過程式也可以，照著貼，約 30 分鐘。 |
+| 只有手機或平板、Claude 是免費帳號，或電腦不能裝東西 | 下面那份步驟走不完。改走**免安裝路線**，只要瀏覽器和 Google 帳號。 |
+| 有 ChatGPT、Gemini 等其他訂閱，沒有付費的 Claude | 步驟是照 Claude Code 寫的，沒有用別家的 AI 試過，不能保證走得完。先走**免安裝路線**。 |
+| 熟悉終端機 | [5 分鐘快速上手](examples/quickstart.md#繁體中文快速上手)，或[以 Claude Code plugin 安裝](#以-claude-code-plugin-安裝)。 |
+
+**免安裝路線（Gemini Notebook，就是以前的 NotebookLM）**
+
+1. 用瀏覽器打開 [notebook.google.com](https://notebook.google.com/)，登入個人的 Google 帳號（學校或醫院的帳號可能被管理員關掉），按「新增筆記本」。
+2. 按「上傳檔案」，選一本 PDF。第一次可以先用[這份範例章節](https://github.com/drpwchen/textbook-to-note/raw/main/examples/sample/OpenStax_Anatomy-and-Physiology-Ch1_1e_2013.pdf)（按了就會下載）。
+3. 等左邊出現這本書，把下面整段貼進對話框，按 Enter：
+
+   ```text
+   用 OpenStax 那一章，整理一份「體內恆定（homeostasis）」的繁體中文筆記：先一句話重點，再分負回饋、正回饋兩段，每一條都附出處。最後出三題考我，先不要給答案。
+   ```
+
+4. 點筆記裡的出處數字，會跳到原文，拿來核對。換成自己的書時，把書名、主題和要分的段落改掉。
+
+它和這個工具不一樣的地方：**沒有印刷頁碼**，也不會檢查 PDF 的文字和書上印的是否相符。整本書會上傳到 Google，不要放有病人資料的檔案。一個檔案最多 200 MB 或 50 萬字。這條路線在電腦的瀏覽器、用付費的 Google 帳號實際做過，約 1 分鐘出筆記；手機和免費帳號沒有試過，畫面和速度可能不同。
 
 > 🧋 省了你時間的話，[請我喝杯飲料](https://drpwchen.com/support/)。
 
@@ -16,9 +37,9 @@
 
 | | |
 |---|---|
-| **電腦** | Windows 10／11 或 Mac（Apple 晶片、Intel 都可以）。不需要顯示卡。硬碟留 1 GB。 |
+| **電腦** | Windows 10／11 或 Mac（Apple 晶片、Intel 都可以）。手機、平板不能用。不需要顯示卡。硬碟留 1 GB。 |
 | **會下載什麼** | Python、Claude Code、這個工具（約 4 MB）、它的套件（約 120 MB，裝好約 310 MB）。 |
-| **費用** | 工具免費。收書時的檢查和寫筆記用 Claude Code，要有付費的 Claude 訂閱（Pro 以上），免費帳號不能用。收一本書的用量估計相當於 1–2 美元（API 牌價），算在訂閱額度裡。 |
+| **費用** | 工具免費。收書時的檢查和寫筆記用 Claude Code，要有付費的 Claude 訂閱（Pro 以上），免費帳號不能用；ChatGPT 等其他訂閱沒有試過。收一本書的用量估計相當於 1–2 美元（API 牌價），算在訂閱額度裡。 |
 | **什麼會離開你的電腦** | 轉檔在自己電腦上做，檢查不是：Claude 打開的每一張頁面圖片和每一段文字，都會送到 Anthropic。它先看大約 20 頁，發現壞頁會再多看。同一本書的頁面圖片超過 60 頁會先問你，文字沒有這個上限。**掃描書，或文字壞掉、要重新辨識的書，可能整本都會送出**：全書的文字，或每一頁的圖片。用一份 33 頁的章節實際跑三次：正常的 PDF 看了 23 頁（其他頁也讀到零星文字），文字層壞掉的 33 頁全看，純掃描的看了 24 頁，外加全部 33 頁的文字。寫筆記和提問時，Claude 讀到的內容也會送出。只有 Claude 沒打開過的內容才會留在你的電腦上。不想送出，就不要用這句話收書，改成[自己跑指令](#備援不靠-claude自己跑指令)，指令不會送出書的任何內容。另外，工具一天最多問 GitHub 一次有沒有新版，不附帶你的任何資料。 |
 | **不要放進來的** | 病歷、檢查報告、任何可以認出病人的資料。 |
 | **書要什麼樣子** | 可以用滑鼠選取文字的 PDF 最好。舊掃描檔裡的文字常常是壞的，Claude 會自己看出來並重做那些頁。整本都是圖片時，它會給你幾條路選。有密碼的 PDF 不能用。 |
@@ -29,8 +50,8 @@
 
 ### 2. 下載這個工具
 
-1. 按[這個連結下載 ZIP](https://github.com/drpwchen/textbook-to-note/archive/refs/heads/main.zip)，解壓縮到「下載」資料夾。不要放在 OneDrive 或 iCloud 會同步的資料夾。
-2. 打開解壓後的資料夾，一直點進去，直到看見 `README.md` 和 `requirements.txt`。這一層就是下面說的「工具資料夾」。
+1. 按[這個連結下載 ZIP](https://github.com/drpwchen/textbook-to-note/archive/refs/heads/main.zip)，在「下載」資料夾裡解壓縮。Windows：對 ZIP 按右鍵 →「解壓縮全部」；Mac：點兩下。不要放在 OneDrive 或 iCloud 會同步的資料夾。
+2. 打開解壓後的資料夾，一直點進去，直到看見 `README.md` 和 `requirements.txt`（Windows 可能只顯示 `README` 和 `requirements`）。這一層就是下面說的「工具資料夾」。
 3. 在工具資料夾裡打開終端機（輸入指令的視窗）：
    - **Windows 11**：在資料夾空白處按右鍵 →「在終端機中開啟」。**Windows 10**：點檔案總管上方的網址列，輸入 `powershell` 按 Enter。
    - **Mac**：打開「終端機」App，輸入 `cd` 和一個空格，把工具資料夾拖進視窗，按 Enter。
@@ -169,8 +190,37 @@ PDF 放在 `books` 裡，跑這兩行。書超過 200 頁時，工具會先告�
 | 結果有 `invalid` | 這本書的章節沒有切準，但內容都在，可以繼續寫筆記，章節名稱自己對一下。 |
 | Claude 說引用 `UNVERIFIABLE` | 自動檢查章節的小工具認不出這本書的檔名，不代表寫錯。照頁碼對 PDF 就好。 |
 | `應用程式控制原則已封鎖此檔案` | 看[這一段說明](examples/quickstart.md#windows出現應用程式控制原則已封鎖此檔案)。 |
-| `claude` 找不到 | 關掉終端機重開。還是不行，看 [Claude Code 的安裝排解](https://code.claude.com/docs/en/troubleshoot-install)。 |
+| `claude` 找不到：Windows 寫「無法辨識 'claude' 詞彙」，Mac 寫 `command not found: claude` | 把終端機視窗全部關掉，回工具資料夾重開。還是不行，照表格下面的「`claude` 找不到」做。 |
 | 其他看不懂的訊息 | 在工具資料夾輸入 `claude`，把整段訊息貼給它，加一句「請幫我解決，用中文說明」。 |
+
+**`claude` 找不到**：多半是裝好了，但電腦不知道去哪裡找它。安裝程式有時只提醒、不會自己設定，要補這一次。
+
+Windows，在終端機一次貼一行：
+
+1. 先看它在不在：
+
+   ```powershell
+   Test-Path "$env:USERPROFILE\.local\bin\claude.exe"
+   ```
+
+   出現 `False` 是沒裝成功，重做第 4 步的安裝。出現 `True` 就往下做。
+2. 把它的位置加進電腦的尋找清單。兩行依序貼；第二行可能要等半分鐘，成功時不會顯示任何字：
+
+   ```powershell
+   $currentPath = [Environment]::GetEnvironmentVariable('PATH', 'User')
+   [Environment]::SetEnvironmentVariable('PATH', ("$currentPath;$env:USERPROFILE\.local\bin" -replace ';+', ';').TrimStart(';'), 'User')
+   ```
+
+3. 把終端機視窗全部關掉，回工具資料夾重新打開，輸入 `claude`。
+
+Mac，在「終端機」一次貼一行，然後輸入 `claude`（照官方文件寫的，沒有在 Mac 上實際試過）：
+
+```bash
+echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
+source ~/.zshrc
+```
+
+還是不行，看官方的[安裝排解](https://code.claude.com/docs/en/troubleshoot-install)（英文）。
 
 ## 為什麼做這個
 

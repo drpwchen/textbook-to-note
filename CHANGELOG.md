@@ -31,6 +31,12 @@ library are not checked again.
 - **OCR without a graphics card**: `converter/rapidocr_adapter.py`, opt-in through the existing adapter
   contract. 4–6 seconds a page on a 12-thread desktop, against about 100 for Surya on the processor. It reads lines of
   text, no tables. See `docs/surya-adapter.md`.
+- **Both READMEs start with "which of these are you?"**: a paid Claude plan and a computer; a phone, a free
+  account or a computer that allows no installation; another AI subscription; at home in a terminal. For those
+  who cannot install the tool there is a route through Gemini Notebook with a text to paste, and what it does
+  not give: printed page numbers and a check of the PDF's text.
+- **What to do when `claude` is not found** after its installation, step by step in both READMEs. The Windows
+  lines were run on Windows with an empty user profile; the Mac lines come from the official documentation.
 
 ### Changed
 - `--batch-dir`, a single-file conversion, `--resplit` and `post_convert.py` end with one line naming the books
@@ -49,6 +55,11 @@ library are not checked again.
   sent.
 - The "Cost" section of both READMEs no longer says that writing notes is the only step that costs money: the
   check of a book and answering questions use the plan too.
+
+### Fixed
+- `page_check.py` no longer ends in a traceback (`WinError 32`) when another program has one of its files or
+  folders open. It tries again for about 3 seconds. A folder that stays in use is left alone; a file that
+  `pages` has to replace is named in one line, with exit code 2.
 
 ### Removed
 - Descriptions of checks the program never had: per-page scores for garble, density and font risk that

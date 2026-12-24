@@ -220,6 +220,69 @@ def test_repair(root):
     check("giving up pages does not make an unchecked book checked", pc("status", "digits")[0] == 1)
 
 
+def test_busy(root):
+    """Windows refuses to remove a folder or file that another program has open. The refusal is made here
+    by hand, so this runs everywhere; on Windows a real process sits in the folder as well."""
+    out, book = root / "o_busy", root / "o_busy" / "good"
+    run("convert.py", out, "--batch-dir", root / "good")
+    work = out / "_page_check" / "good"
+    # argv: kind of call, words its path ends with, how often it is refused, then the command
+    refuse = ("import os, runpy, sys\n"
+              "call, end, times = sys.argv[1], sys.argv[2], int(sys.argv[3])\n"
+              "sys.argv = ['page_check.py'] + sys.argv[4:]\n"
+              "sys.path.insert(0, os.getcwd())\n"
+              "import page_check, time\n"
+              "real, left = getattr(os, call), [times]\n"
+              "def busy(path, *a, **k):\n"
+              "    if str(a[0] if call == 'replace' else path).endswith(end) and left[0]:\n"
+              "        left[0] -= 1\n"
+              "        raise PermissionError(13, 'being used by another process', str(path))\n"
+              "    return real(path, *a, **k)\n"
+              "setattr(os, call, busy)\n"
+              "page_check.Path.rmdir = lambda self: os.rmdir(self)\n"
+              "page_check.Path.unlink = lambda self, missing_ok=False: os.unlink(self)\n"
+              "time.sleep = lambda s: None\n"
+              "page_check.main()\n")
+
+    def pc(call, end, times, *args):
+        env = dict(os.environ, OUTPUT_DIR=str(out), T2N_UPDATE_CHECK="0", PYTHONIOENCODING="utf-8")
+        p = subprocess.run([sys.executable, "-B", "-c", refuse, call, end, str(times), *map(str, args)],
+                           capture_output=True, env=env, cwd=HERE, timeout=300)
+        return p.returncode, p.stdout.decode("utf-8") + p.stderr.decode("utf-8", "replace")
+
+    pc("rmdir", "-", 0, "pages", "good", "--pages", "1-20")
+    code, log = pc("rmdir", "pdf", 999, "pages", "good", "--pages", "30,31")
+    check("pages: a folder that stays in use does not matter, exit 0, only the new images are there",
+          code == 0 and sorted(p.name for p in work.glob("*.png")) == ["page_0030.png", "page_0031.png"], (code, log[-300:]))
+    code, log = pc("unlink", "page_0030.png", 2, "pages", "good", "--pages", "3")
+    check("pages: an image that is in use for a moment is tried again",
+          code == 0 and [p.name for p in work.glob("*.png")] == ["page_0003.png"], (code, log[-300:]))
+    code, log = pc("unlink", "page_0003.png", 999, "pages", "good", "--pages", "4")
+    check("pages: an image that stays open is named in one line, exit 2, no traceback",
+          code == 2 and "page_0003.png" in log and "Traceback" not in log and not (work / "page_0004.png").exists(),
+          (code, log[-300:]))
+    code, log = pc("replace", "_page_check.json", 2, "record", "good", "--looked", "1-20", "--bad", "none")
+    check("record: a record that is in use for a moment is tried again", code == 0 and not work.exists(), (code, log[-300:]))
+    for call, end in (("rmdir", "pdf"), ("unlink", ".png")):
+        pc("rmdir", "-", 0, "pages", "good", "--pages", "3")
+        code, log = pc(call, end, 999, "record", "good", "--looked", "1-20", "--bad", "none")
+        check(f"record: leftovers that stay in use ({call}) are left there, the book is checked, exit 0",
+              code == 0 and log.startswith("checked") and work.exists(), (code, log[-300:]))
+
+    if sys.platform == "win32":
+        run("page_check.py", out, "pages", "good", "--pages", "3")
+        sit = subprocess.Popen([sys.executable, "-c", "print('in', flush=True); input()"], cwd=work / "pdf",
+                               stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        sit.stdout.readline()
+        try:
+            for args in (("pages", "good", "--pages", "30,31"), ("record", "good", "--looked", "1-20", "--bad", "none")):
+                code, log = run("page_check.py", out, *args)
+                check(f"{args[0]}: another process sits in the folder: exit 0, no traceback",
+                      code == 0 and "Traceback" not in log, (code, log[-300:]))
+        finally:
+            sit.communicate(b"\n")
+
+
 def test_reminder(root):
     out, corpus = root / "o_remind", root / "corpus"
     code, log = run("convert.py", out, root / "good" / "good.pdf")
@@ -310,7 +373,7 @@ with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp)
     make_books(root)
     with ThreadPoolExecutor(4) as ex:
-        jobs = [ex.submit(f, root) for f in (test_pages, test_repair, test_reminder, test_scan, test_rapidocr_adapter)]
+        jobs = [ex.submit(f, root) for f in (test_pages, test_repair, test_busy, test_reminder, test_scan, test_rapidocr_adapter)]
     for j in jobs:
         j.result()
 

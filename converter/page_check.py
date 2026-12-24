@@ -17,8 +17,8 @@ Without --pages it picks 20: one random page from each twelfth of the book, and 
 least like the rest of the same book. The record is OUTPUT_DIR/<book>/_page_check.json; it counts
 only for the exact full_text.md it was made for.
 
-Exit code: 0 done (`status`: checked), 1 `status`: unchecked, 2 nothing was done (the reason is
-printed), 3 more than 60 page images for one book without --user-agreed.
+Exit code: 0 done (`status`: checked), 1 `status`: unchecked, 2 not done (the reason is printed;
+after "another program may have it open", run the same command again), 3 more than 60 page images for one book without --user-agreed.
 """
 
 import sys
@@ -35,6 +35,7 @@ import os
 import random
 import re
 import statistics
+import time
 from collections import Counter
 from pathlib import Path
 
@@ -182,13 +183,32 @@ class Book:
                                     len(self.spans), pdf_path=str(pdf))
 
 
-def clear_work(work: Path) -> None:
+def patiently(action, *args) -> None:
+    """Windows refuses to delete or overwrite what another program has open (WinError 32 or 5): an image
+    viewer, a virus scanner, a sync client. Usually it is over in a moment, so try for about 3 seconds."""
+    for wait in (0.1, 0.2, 0.4, 0.8, 1.6):
+        try:
+            return action(*args)
+        except PermissionError:
+            time.sleep(wait)
+    action(*args)
+
+
+def clear_files(work: Path) -> None:
     """Remove what `pages` wrote there earlier, and nothing an agent put next to it."""
     for f in [*work.glob("page_*.png"), *work.glob("page_*.txt"), *work.glob("pdf/*_pages.pdf")]:
-        f.unlink()
-    for d in (work / "pdf", work):
-        if d.is_dir() and not any(d.iterdir()):
-            d.rmdir()
+        patiently(f.unlink)
+
+
+def clear_work(work: Path) -> None:
+    """The same, and the empty folders. What stays in use is left there: the next `pages` clears it."""
+    try:
+        clear_files(work)
+        for d in (work / "pdf", work):
+            if d.is_dir() and not any(d.iterdir()):
+                patiently(d.rmdir)
+    except OSError:
+        pass
 
 
 def one_newline(text: str) -> str:
@@ -199,7 +219,7 @@ def one_newline(text: str) -> str:
 def write(path: Path, text: str) -> None:
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_bytes(text.encode("utf-8"))
-    os.replace(tmp, path)
+    patiently(os.replace, tmp, path)
 
 
 # --- which pages to look at --------------------------------------------------------------------
@@ -275,7 +295,7 @@ def cmd_pages(a) -> int:
                 f"{len(pages) * TOKENS_PER_PAGE:,} input tokens to look at them, and about "
                 f"{len(pages) * TOKENS_TYPED:,} output tokens more to type them out. With a yes, run this "
                 f"again with --user-agreed. · 這本要看超過 {IMAGE_LIMIT} 頁，請先告訴使用者花費並取得同意。", 3)
-        clear_work(work)
+        clear_files(work)   # the folders stay: they are filled again right away
         (work / "pdf").mkdir(parents=True, exist_ok=True)
         with pymupdf.open() as part:
             for p in pages:   # final=False: what the pages share is stored once, not once per page
@@ -460,6 +480,10 @@ def main():
     except Stop as e:
         print(f"[STOP] {e}")
         sys.exit(e.code)
+    except PermissionError as e:
+        print(f"[STOP] cannot change {e.filename2 or e.filename}: another program may have it open. Close it and "
+              f"run the same command again. · 檔案可能正被別的程式開著，關掉後再跑一次同一個指令。")
+        sys.exit(2)
 
 
 if __name__ == "__main__":
