@@ -615,7 +615,11 @@ def geometric_match_bbox(pdf_path: str, page_idx: int, fig_id: str) -> tuple | N
         owned = tgt
         tgt = _drop_rasters_beyond_text(tgt, body_blocks, direction)
         area = lambda b: (b[2] - b[0]) * (b[3] - b[1])
-        if any(b not in tgt and area(b) >= LEFT_OUT_PANEL_MIN * max(map(area, tgt)) for b in owned):
+        left = [area(b) for b in owned if b not in tgt]
+        # One raster against the largest kept, or all of them together against all kept: the other
+        # half of a figure may be stored as several strips, each small on its own.
+        if (sum(left) >= LEFT_OUT_PANEL_MIN * sum(map(area, tgt))
+                or any(a >= LEFT_OUT_PANEL_MIN * max(map(area, tgt)) for a in left)):
             return None
         # A body paragraph between the caption and even the nearest raster: the figure is something
         # else (a vector drawing), and that raster must not be returned as it.

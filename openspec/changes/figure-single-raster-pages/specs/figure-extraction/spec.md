@@ -60,13 +60,26 @@ least 3 lines of `PROSE_LINE_MIN` characters or more) separates from the raster 
 
 ### Requirement: Half of a two-part figure is not returned
 
-When a raster that would be left out because of a body paragraph has an area at least
-`LEFT_OUT_PANEL_MIN` (0.5) times the area of the largest raster kept, the system SHALL NOT match the
-figure by raster geometry.
+When rasters would be left out because of a body paragraph, the system SHALL NOT match the figure by
+raster geometry if either any one of them has an area at least `LEFT_OUT_PANEL_MIN` (0.5) times the
+area of the largest raster kept, or their areas add up to at least `LEFT_OUT_PANEL_MIN` times the
+summed area of all rasters kept.
 
 #### Scenario: Two equal panels with a long description between them (failure case)
 - **GIVEN** two rasters of the same size above one caption, three lines of 35 characters or more
   between them
+- **WHEN** the figure is extracted
+- **THEN** the status is `fail` and `file` is null
+
+#### Scenario: The other panel stored in strips (failure case)
+- **GIVEN** two panels of the same size above one caption, three lines of 35 characters or more
+  between them, the farther panel stored as four rasters
+- **WHEN** the figure is extracted
+- **THEN** the status is `fail` and `file` is null
+
+#### Scenario: One panel beyond the paragraph, four of the same size kept (failure case)
+- **GIVEN** five rasters of the same size above one caption, a body paragraph between one and the
+  other four
 - **WHEN** the figure is extracted
 - **THEN** the status is `fail` and `file` is null
 
@@ -76,7 +89,8 @@ figure by raster geometry.
 - **THEN** the status is `pass`, as the requirement above states
 
 **Negative constraints**
-- MUST NOT return the nearer panel alone when the other panel is at least half its area.
+- MUST NOT return the nearer panel alone when what is left out, one raster or all together as above,
+  reaches half of what is kept.
 
 ### Requirement: A picture behind a body paragraph is not the caption's figure
 

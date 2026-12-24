@@ -332,6 +332,27 @@ _f = _page_pdf("panels_prose.pdf", _panels_prose)
 _r = fr.extract(book="t", fig_id="2.1", caption="", out=_tmp / "pp.png", pdf=_f, page=1, source="pdf")
 check("half of a two-part figure with a description between the parts is not returned",
       _r["status"] == "fail" and _r["file"] is None, _r)
+def _panels_strips(pg):  # two equal panels, the farther one stored as four strips
+    for _k in range(4):
+        _pic(pg, (130, 60 + _k * 40, 480, 100 + _k * 40))
+    pg.insert_text((130, 236), "\n".join([_LONG] * 3), fontsize=8)
+    _pic(pg, (130, 290, 480, 450)); pg.insert_text((130, 470), "Figure 2.1 Two panels", fontsize=9)
+    pg.insert_text((60, 600), "\n".join([_LONG] * 6), fontsize=11)
+
+
+def _panel_and_four(pg):  # one panel beyond the description, as large as each of the four kept
+    _pic(pg, (130, 110, 300, 220)); pg.insert_text((130, 236), "\n".join([_LONG] * 3), fontsize=8)
+    for _r4 in ((130, 290, 300, 400), (310, 290, 480, 400), (130, 420, 300, 530), (310, 420, 480, 530)):
+        _pic(pg, _r4)
+    pg.insert_text((130, 590), "Figure 2.1 Five panels", fontsize=9)
+
+
+for _draw, _name, _what in (
+        (_panels_strips, "panels_strips", "half of a two-part figure is not returned when the other half is stored in strips"),
+        (_panel_and_four, "panel_and_four", "a panel as large as each of the four kept is not silently left out")):
+    _f = _page_pdf(f"{_name}.pdf", _draw)
+    _r = fr.extract(book="t", fig_id="2.1", caption="", out=_tmp / f"{_name}.png", pdf=_f, page=1, source="pdf")
+    check(_what, _r["status"] == "fail" and _r["file"] is None, _r)
 for _draw, _what in ((_photo_below, "below"), (_photo_above, "above")):
     _f = _page_pdf(f"vector_{_what}.pdf", _draw)
     _r = fr.extract(book="t", fig_id="2.1", caption="", out=_tmp / f"v{_what}.png", pdf=_f, page=1, source="pdf")

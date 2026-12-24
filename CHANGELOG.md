@@ -39,9 +39,10 @@ those taken from pages with a single picture are worth a look, see the first fix
   sampled from three whole open textbooks, 40 crops had been body text and 15 incomplete; now one
   is still body text, none are incomplete, and 4 are refused. On the bundled sample 19 of 19 figures
   are right (11 before). An icon or QR code beyond a paragraph is no longer joined to the figure,
-  nor is the running header above it. No existing quality threshold changed. When the picture that
-  would be left out is at least half the size of the one kept (two panels with a description between
-  them), the figure is refused instead of returning one half.
+  nor is the running header above it. No existing quality threshold changed. When what would be left
+  out is large (one picture at least half the size of the largest kept, or all of them together at
+  least half of all kept: two panels with a description between them, even if one is stored in
+  strips), the figure is refused instead of returning one half.
 - **A figure drawn with vectors could come back as an unrelated photo** elsewhere on the page. When a
   paragraph lies between the caption and the nearest picture, that picture is no longer used. The
   search of the pages next to it can still answer with a picture from there, so look at the crop.
@@ -103,10 +104,13 @@ Look at a figure crop before using it.
 - **Body text returned as a figure:** on a page without a picture, a sentence that begins with
   "Figure 10.3" can be taken for the caption and the text above it returned as `pass`
   (OpenStax Pharmacology p. 305, 1 of the 120 sampled figures).
-- **Part of a figure:** a panel smaller than half of the one next to the caption, separated from it
-  by three or more long lines, is still left out and the rest returned as `pass`.
+- **Part of a figure:** panels separated from the rest by three or more long lines are still left
+  out, and the rest returned as `pass`, when each is smaller than half of the largest one kept and
+  together they are smaller than half of all kept.
 - **Correct figure refused:** a legend or credit of three or more long lines between a picture and
-  its caption; or a large unrelated picture beyond a paragraph that falls to the same caption.
+  its caption; or a large unrelated picture beyond a paragraph that falls to the same caption. A
+  figure stored in strips is also refused when a small icon beyond a paragraph is at least half the
+  size of one strip.
 - **Vector figures** are not detected. An unrelated picture can still be returned for one when no
   paragraph lies between it and the caption, or from a neighbouring page.
 - **Cut-off PDF with OCR set up:** a scan, a file with a broken text layer, or any file under

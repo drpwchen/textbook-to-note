@@ -43,5 +43,10 @@ after: 0 crops differ (pixel comparison), 116 `pass`, 4 not `pass` (3 `fail`, 1 
 was no changed crop to look at. The refusal is shown on synthetic pages only (`figures/test_contract.py`);
 how often the layout occurs in other books is not measured.
 
+Re-measured after the summed-area condition was added (left-out rasters together against all kept,
+for a panel stored in strips), the same 120 on the whole books, before and after: 0 crops differ
+(pixel comparison of the 116 `pass`; the other 4 have the same status), so there was no changed crop
+to look at. The layout is shown on synthetic pages only.
+
 - [x] `LEFT_OUT_PANEL_MIN` → Half of a two-part figure is not returned
 - [ ] Archive on release
