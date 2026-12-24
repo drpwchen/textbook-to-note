@@ -95,6 +95,11 @@ def test_pages(root):
     pix = pymupdf.Pixmap(str(work / "page_0003.png"))
     check("the long edge of an image is 1,100 px", abs(max(pix.width, pix.height) - 1100) <= 1, (pix.width, pix.height))
     text = (out / "digits" / "full_text.md").read_bytes()
+    lf = lambda b: b.replace(b"\r\n", b"\n").strip()
+    check("each text file is that page of full_text.md, with plain line ends",
+          all(b"\r" not in (work / f"page_{p:04d}.txt").read_bytes()
+              and (work / f"page_{p:04d}.txt").read_bytes().strip() == lf(pages_of(out / "digits" / "full_text.md")[p])
+              for p in (3, 10, 11, 12)), (work / "page_0003.txt").read_bytes()[:120])
     (work / "mine.md").write_text("typed by the agent", encoding="utf-8")
     seeds = [run("page_check.py", out, "pages", "digits", "--seed", s, "--pdf-only")[1] for s in range(4)]
     check("any seed: 20 different pages, at least one of the broken 13-23",
@@ -177,6 +182,14 @@ def test_repair(root):
     split = b"".join(f.read_bytes() for f in book.glob("ch*.md"))
     check("replace: the chapter files carry the new text and none of the old",
           b"fresh text of page 3" in split and codes not in split)
+    doubled = root / "doubled.md"   # what Python on Windows writes when the text already had \r\n
+    doubled.write_bytes(b"| a | b |\r\r\n|---|---|\r\r\n| 1 | 2 |\r\r\n")
+    code, log = pc("replace", "digits", "--pages", "13", "--from", doubled, "--how", "engine --> B")
+    got = pages_of(book / "full_text.md")[13]
+    check("replace: doubled line ends in the file do not break a table",
+          code == 0 and b"| a | b |\n|---|---|\n| 1 | 2 |" in got.replace(b"\r\n", b"\n") and b"\r\r" not in got, (code, got[:200]))
+    pc("replace", "digits", "--pages", "13-23", "--from", src, "--how", "engine --> B")
+    check("replacing again gives the same text as the first time", pages_of(book / "full_text.md") == after)
     code, log = pc("record", "digits", "--looked", "1-12,24-33", "--bad", "none")
     check("replaced pages have to be looked at again", code == 2 and "13-23" in log, (code, log))
     code, log = pc("record", "digits", "--looked", "1-23", "--bad", "none")

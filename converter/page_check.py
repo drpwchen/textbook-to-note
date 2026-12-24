@@ -191,6 +191,11 @@ def clear_work(work: Path) -> None:
             d.rmdir()
 
 
+def one_newline(text: str) -> str:
+    """Line ends as \\n. \\r\\r\\n is what Python on Windows writes when the text already had \\r\\n."""
+    return re.sub(r"\r+\n", "\n", text)
+
+
 def write(path: Path, text: str) -> None:
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_bytes(text.encode("utf-8"))
@@ -281,7 +286,7 @@ def cmd_pages(a) -> int:
                 rect = doc[p - 1].rect
                 zoom = LONG_EDGE / max(rect.width, rect.height)
                 doc[p - 1].get_pixmap(matrix=pymupdf.Matrix(zoom, zoom)).save(work / f"page_{p:04d}.png")
-                (work / f"page_{p:04d}.txt").write_text(book.page(p).strip() + "\n", encoding="utf-8")
+                write(work / f"page_{p:04d}.txt", one_newline(book.page(p)).strip() + "\n")
             rec["images"] += len(pages)
             book.save(rec)
     print(f"{len(pages)} pages: {', '.join(map(str, pages))}")
@@ -347,7 +352,7 @@ def cmd_replace(a) -> int:
     book.need(pages)
     pdf = book.pdf()
     try:
-        src = Path(a.source).read_bytes().decode("utf-8-sig")
+        src = one_newline(Path(a.source).read_bytes().decode("utf-8-sig"))
     except (OSError, UnicodeDecodeError) as e:
         raise Stop(f"cannot read {a.source}: {e}")
     spans = split_pages(src)
