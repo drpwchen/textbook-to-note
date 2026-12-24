@@ -9,15 +9,15 @@
 | 你有什麼 | 走這條 |
 |---|---|
 | Windows 或 Mac 電腦，加上付費的 Claude（Pro 以上） | **[從零到第一份筆記](#第一次用從零到第一份筆記)**。沒寫過程式也可以，照著貼，約 30 分鐘。 |
-| 只有手機或平板、Claude 是免費帳號，或電腦不能裝東西 | 下面那份步驟走不完。改走**免安裝路線**，只要瀏覽器和 Google 帳號。 |
+| 只有手機或平板、Claude 是免費帳號，或電腦不能裝東西 | 這個工具的安裝步驟走不完。改走表格下面的**免安裝路線**，只要瀏覽器和 Google 帳號。 |
 | 有 ChatGPT、Gemini 等其他訂閱，沒有付費的 Claude | 步驟是照 Claude Code 寫的，沒有用別家的 AI 試過，不能保證走得完。先走**免安裝路線**。 |
 | 熟悉終端機 | [5 分鐘快速上手](examples/quickstart.md#繁體中文快速上手)，或[以 Claude Code plugin 安裝](#以-claude-code-plugin-安裝)。 |
 
 **免安裝路線（Gemini Notebook，就是以前的 NotebookLM）**
 
 1. 用瀏覽器打開 [notebook.google.com](https://notebook.google.com/)，登入個人的 Google 帳號（學校或醫院的帳號可能被管理員關掉），按「新增筆記本」。
-2. 按「上傳檔案」，選一本 PDF。第一次可以先用[這份範例章節](https://github.com/drpwchen/textbook-to-note/raw/main/examples/sample/OpenStax_Anatomy-and-Physiology-Ch1_1e_2013.pdf)（按了就會下載）。
-3. 等左邊出現這本書，把下面整段貼進對話框，按 Enter：
+2. 按「上傳檔案」，選一本 PDF。第一次可以先用[這份範例章節](https://github.com/drpwchen/textbook-to-note/raw/main/examples/sample/OpenStax_Anatomy-and-Physiology-Ch1_1e_2013.pdf)（按了就會下載，在「下載」資料夾；手機在「檔案」App 裡找）。
+3. 等來源清單出現這本書（電腦上在左邊），把下面整段貼進對話框，按 Enter 或送出鈕：
 
    ```text
    用 OpenStax 那一章，整理一份「體內恆定（homeostasis）」的繁體中文筆記：先一句話重點，再分負回饋、正回饋兩段，每一條都附出處。最後出三題考我，先不要給答案。
@@ -60,7 +60,7 @@
 
 ### 3. 安裝套件（只做一次，約 1–5 分鐘，看網速）
 
-一次貼一行，按 Enter，等它跑完再貼下一行。畫面跑出很多英文是正常的。
+一次貼一行（Windows 按 `Ctrl+V`，Mac 按 `Cmd+V`），按 Enter，等它跑完再貼下一行。最下面又出現和一開始一樣、可以打字的那一行（Windows 結尾是 `>`，Mac 是 `%`），就是跑完了。畫面跑出很多英文是正常的。
 
 **Windows**
 
@@ -80,12 +80,12 @@ python3 -m venv .venv
 
 ### 4. 安裝 Claude Code，說一句話把書收進書庫（約 5–10 分鐘）
 
-先安裝 Claude Code（只做一次）。貼上一行，安裝時畫面不會動，等它結束，然後**關掉終端機，回到工具資料夾重新打開**：
+先安裝 Claude Code（只做一次）。貼上一行，安裝時畫面不會動，等到出現 `Installation complete!`，然後**關掉終端機，回到工具資料夾重新打開**：
 
 - **Windows**：`irm https://claude.ai/install.ps1 | iex`
 - **Mac**：`curl -fsSL https://claude.ai/install.sh | bash`
 
-輸入 `claude` 按 Enter，第一次會打開瀏覽器請你登入，並問你信不信任這個資料夾，選「是」。然後說這一句，先用隨附的範例章節練習：
+輸入 `claude` 按 Enter，第一次會打開瀏覽器請你登入，用有付費的那個 Claude 帳號。登入後回到終端機，它會問你信不信任這個資料夾，選「Yes」。然後貼這一句，按 Enter，先用隨附的範例章節練習：
 
 ```text
 把 examples/sample 裡的 PDF 轉成你能讀的，收進書庫
@@ -102,7 +102,7 @@ Claude 要執行指令或寫檔案時會先問你，看過之後選「Yes」。�
 
 ### 5. 請 Claude 寫第一份筆記（約 5–10 分鐘）
 
-在同一個視窗把下面整段貼進去：
+在同一個視窗把下面整段貼進去，按 Enter（中途它仍可能問你能不能執行指令，照樣選「Yes」）：
 
 ```text
 工具已經裝好，不用重裝。請照 workflows/note-writing.md 寫一份「體內恆定（Homeostasis）」的繁體中文筆記，中間不用停下來問我。
@@ -112,7 +112,7 @@ Claude 要執行指令或寫檔案時會先問你，看過之後選「Yes」。�
 - 寫完後逐條對回原文，告訴我檔案在哪裡、哪幾條需要我自己對 PDF。
 ```
 
-完成後，到工具資料夾的 `notes` 裡，點兩下 `homeostasis.html` 就能看。
+完成後，到工具資料夾的 `notes` 裡，點兩下 `homeostasis.html` 就能看（有兩個都叫 `homeostasis` 時，選瀏覽器圖示的那個）。
 
 AI 還是可能寫錯。劑量、閾值、禁忌症一定要翻回 PDF 對照，頁碼就是為了這件事附上的。
 
@@ -204,7 +204,7 @@ Windows，在終端機一次貼一行：
    ```
 
    出現 `False` 是沒裝成功，重做第 4 步的安裝。出現 `True` 就往下做。
-2. 把它的位置加進電腦的尋找清單。兩行依序貼；第二行可能要等半分鐘，成功時不會顯示任何字：
+2. 把它的位置加進電腦的尋找清單。兩行依序貼；第二行可能要等半分鐘。成功時不會顯示任何字，又出現可以打字的那一行就是好了：
 
    ```powershell
    $currentPath = [Environment]::GetEnvironmentVariable('PATH', 'User')

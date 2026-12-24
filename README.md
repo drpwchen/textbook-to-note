@@ -11,15 +11,15 @@ Turn your own PDF textbooks into an AI-searchable knowledge base and structured,
 | What you have | Your way in |
 |---|---|
 | A Windows or Mac computer and a paid Claude plan (Pro or higher) | **[From nothing to your first note](#first-time-from-nothing-to-your-first-note)**. No programming needed: paste and follow, about 30 minutes. |
-| Only a phone or tablet, a free Claude account, or a computer you may not install things on | You cannot finish those steps. Take the **no-install route** below; it needs a browser and a Google account. |
+| Only a phone or tablet, a free Claude account, or a computer you may not install things on | You cannot finish the installation steps. Take the **no-install route** below this table; it needs a browser and a Google account. |
 | ChatGPT, Gemini or another subscription, but no paid Claude plan | The steps are written for Claude Code and have not been tried with another AI, so we cannot promise that they work. Start with the **no-install route**. |
 | You are at home in a terminal | [5-minute quickstart](examples/quickstart.md), or [install as a Claude Code plugin](#install-as-a-claude-code-plugin). |
 
 **No-install route (Gemini Notebook, formerly NotebookLM)**
 
 1. Open [notebook.google.com](https://notebook.google.com/) in a browser, sign in with a personal Google account (a school or hospital may have switched it off for theirs) and create a new notebook.
-2. Upload a PDF as a source. For a first try, use [this sample chapter](https://github.com/drpwchen/textbook-to-note/raw/main/examples/sample/OpenStax_Anatomy-and-Physiology-Ch1_1e_2013.pdf) (the link downloads it).
-3. When the book shows up on the left, paste all of this into the chat box and press Enter:
+2. Upload a PDF as a source. For a first try, use [this sample chapter](https://github.com/drpwchen/textbook-to-note/raw/main/examples/sample/OpenStax_Anatomy-and-Physiology-Ch1_1e_2013.pdf) (the link downloads it to your Downloads folder; on a phone, look in the Files app).
+3. When the book shows up in the list of sources (on a computer, on the left), paste all of this into the chat box and press Enter or the send button:
 
    ```text
    From the OpenStax chapter, write a note on homeostasis: first the main point in one sentence, then one part on negative feedback and one on positive feedback, with a source for every point. End with three questions to test me, without the answers.
@@ -62,7 +62,7 @@ Whenever you use the tool, start by opening a terminal in the tool folder.
 
 ### 3. Install the packages (once, about 1–5 minutes depending on your connection)
 
-Paste one line at a time and wait for it to finish. A lot of scrolling text is normal.
+Paste one line at a time (`Ctrl+V` on Windows, `Cmd+V` on a Mac), press Enter and wait for it to finish. It has finished when the line you can type in, as at the start, is back at the bottom (it ends in `>` on Windows, `%` on a Mac). A lot of scrolling text is normal.
 
 **Windows**
 
@@ -82,12 +82,12 @@ python3 -m venv .venv
 
 ### 4. Install Claude Code and put a book into the library with one sentence (about 5–10 minutes)
 
-Install Claude Code once. Paste one line, wait (nothing moves while it installs), then **close the terminal and open a new one in the tool folder**:
+Install Claude Code once. Paste one line and wait for `Installation complete!` (nothing moves while it installs), then **close the terminal and open a new one in the tool folder**:
 
 - **Windows**: `irm https://claude.ai/install.ps1 | iex`
 - **Mac**: `curl -fsSL https://claude.ai/install.sh | bash`
 
-Type `claude` and press Enter. The first time, it opens the browser for you to log in and asks whether you trust this folder; choose yes. Then say this, to practise on the bundled sample chapter:
+Type `claude` and press Enter. The first time, it opens the browser for you to log in; use the Claude account with the paid plan. Back in the terminal it asks whether you trust this folder; choose "Yes". Then paste this and press Enter, to practise on the bundled sample chapter:
 
 ```text
 Make the PDF in examples/sample readable for you and put it into the library
@@ -104,7 +104,7 @@ It is a sample, not every page: a few scattered bad pages can still be missed.
 
 ### 5. Have Claude write the first note (about 5–10 minutes)
 
-In the same window, paste all of this:
+In the same window, paste all of this and press Enter (it may still ask whether it may run a command; choose "Yes" again):
 
 ```text
 The tool is already installed; do not reinstall it. Follow workflows/note-writing.md and write a note on homeostasis, without stopping to ask me.
@@ -114,7 +114,7 @@ The tool is already installed; do not reinstall it. Follow workflows/note-writin
 - Then check every point against the source text, and tell me where the files are and which points I should check in the PDF myself.
 ```
 
-When it is done, double-click `homeostasis.html` in the `notes` folder.
+When it is done, double-click `homeostasis.html` in the `notes` folder (if two files are both shown as `homeostasis`, take the one with the browser icon).
 
 AI can still be wrong. Always check doses, thresholds and contraindications against the PDF; that is what the page numbers are for.
 
@@ -206,7 +206,7 @@ Windows, one line at a time in the terminal:
    ```
 
    `False` means that the installation did not work: repeat it as in step 4. With `True`, go on.
-2. Add its place to the list where the computer looks. Paste the two lines one after the other; the second can take half a minute. They print nothing when they work:
+2. Add its place to the list where the computer looks. Paste the two lines one after the other; the second can take half a minute. They print nothing when they work; you are done when the line you can type in is back:
 
    ```powershell
    $currentPath = [Environment]::GetEnvironmentVariable('PATH', 'User')
