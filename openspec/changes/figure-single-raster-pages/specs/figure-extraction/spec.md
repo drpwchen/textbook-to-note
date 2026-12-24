@@ -33,6 +33,16 @@ refuse a crop that contains a body paragraph: a text block with at least 3 lines
 **Negative constraints**
 - MUST NOT apply this check where the text lies over a page scan: OCR text covers the whole page.
 
+### Requirement: A running header is not part of a figure
+
+The system SHALL NOT extend a crop to text that lies wholly within `PAGE_MARGIN_BAND` (50 pt) of
+the page top and above the figure's picture.
+
+#### Scenario: Header close above the picture
+- **GIVEN** a header line ending at y = 36 and the picture starting at y = 55
+- **WHEN** the figure is extracted
+- **THEN** the crop holds the whole picture and not the header
+
 ### Requirement: A picture beyond a body paragraph belongs to something else
 
 When a caption owns several rasters, the system SHALL leave out a raster that a body paragraph (at

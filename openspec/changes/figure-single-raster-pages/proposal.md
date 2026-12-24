@@ -24,6 +24,7 @@ Two causes:
   is the picture the caption owns.
 - When the scanned backend does run on a page with no scan behind the text, a crop holding a
   body paragraph is refused.
+- A running header is no longer taken for a label of the figure under it.
 - A raster separated from the caption's nearest raster by a body paragraph is not part of the figure.
 
 ## Not doing
@@ -40,4 +41,4 @@ tests and by the measurement in `tasks.md`.
 
 ## Affected specs
 
-- `openspec/specs/figure-extraction/spec.md` — three requirements added
+- `openspec/specs/figure-extraction/spec.md` — four requirements added

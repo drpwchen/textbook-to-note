@@ -3,6 +3,7 @@
 - [x] `_text_outside_rasters()` in `_select_backend()` → A page with its own text is not treated as a scan
 - [x] `_body_text_in_crop()` after the scanned backend's QC → Body text is not returned as a figure
 - [x] `_drop_rasters_beyond_text()` → A picture beyond a body paragraph belongs to something else
+- [x] `PAGE_MARGIN_BAND` in the label step → A running header is not part of a figure
 - [x] `figures/test_contract.py`: a check per scenario
 
 ## Measurement
@@ -22,6 +23,9 @@ pages), 40 figure captions sampled from each, old and new crops looked at side b
 
 The 4 refusals: one page holds no picture (the "caption" is a sentence), two chapter-opening photos
 fall under the existing banner rule, one figure under the existing white-space rule. The 46 pages
-that already used the geometric backend are unchanged.
+that already used the geometric backend gave the same crops.
+
+The running-header rule was added after that and measured on the same 120: 11 crops lose the page
+header and the empty space beside it, each looked at, no part of a figure lost.
 
 - [ ] Archive on release

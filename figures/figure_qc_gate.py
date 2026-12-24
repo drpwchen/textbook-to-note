@@ -129,6 +129,7 @@ RETRY_LIMIT = 2                  # vision-guided crop retries before escalation
 PROSE_LINE_MIN = 35              # a text line >= this many chars = prose (caption/body);
                                  # shorter scattered lines = figure labels (axis nums, anatomy/EMG)
 BODY_LINES_MIN = 3               # a block with >= this many such lines = a body paragraph
+PAGE_MARGIN_BAND = 50            # pt: text wholly this close to the page top is a running header
 LABEL_REACH = 36                 # pt: overlay label within this of the figure box is part of it
 
 
@@ -403,7 +404,7 @@ def is_decoration(bb, pw, ph) -> bool:
         return False
     if w < 0.9 * pw:
         return False
-    return y1 < 50 or y0 < 0 or y0 > ph - 50
+    return y1 < PAGE_MARGIN_BAND or y0 < 0 or y0 > ph - PAGE_MARGIN_BAND
 
 
 def extract_raw_candidates(pdf_path: str, page_idx: int) -> list[dict]:
@@ -663,6 +664,8 @@ def geometric_match_bbox(pdf_path: str, page_idx: int, fig_id: str) -> tuple | N
         for _ in range(4):
             changed = False
             for (lx0, ly0, lx1, ly1) in label_spans:
+                if ly1 < PAGE_MARGIN_BAND and ly1 <= ry0:  # running header above the picture
+                    continue
                 if lx1 <= col_x0 or lx0 >= col_x1:        # other column
                     continue
                 if ly1 <= cap_y0 or ly0 >= cap_y1:        # past the caption

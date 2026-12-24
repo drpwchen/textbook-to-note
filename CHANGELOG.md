@@ -39,12 +39,13 @@ those taken from pages with a single picture are worth a look, see the first fix
   sampled from three whole open textbooks, 40 crops had been body text and 15 incomplete; now none
   are, and 4 are refused. On the bundled sample 19 of 19 figures are right (11 before). A page
   without a picture is refused instead of returning text, and an icon or QR code beyond a paragraph
-  is no longer joined to the figure. No quality threshold changed.
+  is no longer joined to the figure, nor is the running header above it. No quality threshold changed.
 - **One scanned, locked or damaged file ended a whole batch in a traceback** when it came first in a
   new output folder. The other books are now converted, and the exit code is 1.
 - **Mistakes are explained in one line, in Chinese and English, with the next step**: a missing file
   or folder, a Word file, a password-protected or damaged PDF (both used to be called scans), an
-  empty folder. A missing `--batch-dir` folder exits 2; it used to print `Batch-dir done` and exit 0.
+  empty folder. Word and PowerPoint files in a batch folder are named instead of silently skipped.
+  A missing `--batch-dir` folder exits 2; it used to print `Batch-dir done` and exit 0.
 - Converting a single scanned PDF printed `[OK]` and wrote an empty file; it now warns.
 - A book that failed (an EPUB without pandoc, for example) was recorded as completed and skipped for
   good; the next run now tries it again.

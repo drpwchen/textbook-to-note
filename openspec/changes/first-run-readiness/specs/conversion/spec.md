@@ -15,6 +15,10 @@ Chinese and English, naming the problem and the next step, and exit 1.
 - **GIVEN** `--batch-dir nothere` and no such folder
 - **THEN** stdout contains `找不到資料夾` and the exit code is 2
 
+#### Scenario: Word file among the books
+- **GIVEN** a `--batch-dir` folder that holds `handout.docx`
+- **THEN** stdout names `handout.docx` and says to save it as PDF
+
 **Negative constraints**
 - MUST NOT describe a locked or damaged PDF as a scan that needs OCR.
 

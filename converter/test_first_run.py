@@ -51,6 +51,7 @@ def make_inputs(root):
     (root / "mixed" / "c broken.pdf").write_bytes(b"not a pdf")
     (root / "mixed" / "d sample.pdf").write_bytes(SAMPLE.read_bytes())
     (root / "notes.docx").write_bytes(b"x")
+    (root / "empty" / "handout.docx").write_bytes(b"x")
     (root / "retry" / "book.epub").write_bytes(b"not an epub")
 
 
@@ -74,7 +75,7 @@ with tempfile.TemporaryDirectory() as tmp:
                            ("locked", ("有密碼保護", "password-protected"), 1),
                            ("broken", ("打不開這個 PDF", "cannot be opened"), 1),
                            ("nodir", ("找不到資料夾", "Folder not found"), 2),
-                           ("empty", ("沒有 PDF 或 EPUB", "No PDF or EPUB"), 0),
+                           ("empty", ("沒有 PDF 或 EPUB", "No PDF or EPUB", "handout.docx", "另存成 PDF"), 0),
                            ("scan", ("[WARN]", "掃描檔"), 0)):
         code, out, err = got[key]
         check(f"{key}: says what is wrong, exit {rc}, no traceback",

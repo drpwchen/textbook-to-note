@@ -75,7 +75,7 @@ python3 -m venv .venv
 .venv/bin/python converter/convert.py --resplit output --out corpus --pdf-root examples/sample --split-config examples/sample/_split_config.json
 ```
 
-The first line should end with `Converted: 1`, the second with `{'valid': 1}`. A `corpus` folder appears, with one text file per section.
+Look for `Converted: 1` from the first line and `{'valid': 1}` from the second. Words like `Failed`, `Errors` or `BLOCKED` followed by 0 mean nothing is wrong. A `corpus` folder appears, with one text file per section.
 
 ### 5. Have Claude write the first note (about 5–10 minutes)
 
@@ -116,7 +116,17 @@ AI can still be wrong. Always check doses, thresholds and contraindications agai
    .venv/bin/python converter/convert.py --batch-dir books --glossary-pairs
    .venv/bin/python converter/convert.py --resplit output --out corpus --pdf-root books
    ```
-3. Type `claude` and paste the text of step 5 with your own topic, figure numbers and file names, and `books/` instead of `examples/sample/`.
+   A book converted earlier shows `skipped`: nothing to redo, not an error.
+3. Type `claude` and paste this, replacing what is in [brackets]:
+
+   ```text
+   The tool is already installed; do not reinstall it. Follow workflows/note-writing.md and write a note on [topic], without stopping to ask me.
+   - Use only corpus/[the book's folder]/. Give every point its book, chapter and page number; leave out anything the book does not say.
+   - Convert page numbers to the printed ones with page_labels in _manifest.json. If page_labels is empty, open the PDF and read the number printed on that page; if there is none, write "PDF page N". Do not guess.
+   - Choose the 1 to 3 figures that help most: extract them with figures/figure_remap.py extract, the PDF is in books/, use the Python inside .venv. Open each image and check it against its caption before you use it.
+   - Save it as notes/[name].md with the images in notes/images/, plus a copy I can open in a browser as notes/[name].html.
+   - Then check every point against the source text, and tell me where the files are and which points I should check in the PDF myself.
+   ```
 
 ### When you are stuck
 
@@ -125,7 +135,7 @@ AI can still be wrong. Always check doses, thresholds and contraindications agai
 | `py` or `python3` not found | Python is missing, or the terminal was open while you installed it. Open a new terminal; if that fails, repeat step 1. |
 | A Mac dialog about "command line developer tools" | Press Cancel, finish step 1, open a new terminal. |
 | `needs Python 3.10 or newer` | Your Python is too old. Do step 1, delete the `.venv` folder, repeat step 3. |
-| `No such file or directory`, or `requirements.txt` not found | The terminal is not in the tool folder. See step 2, point 3. |
+| `CouldNotAutoLoadModule`, `No such file or directory`, or `requirements.txt` not found | The terminal is not in the tool folder. See step 2, point 3. |
 | `An Application Control policy has blocked this file` | See [this section](examples/quickstart.md#windows-an-application-control-policy-has-blocked-this-file). |
 | `claude` not found | Open a new terminal. If that fails, see [Claude Code's troubleshooting](https://code.claude.com/docs/en/troubleshoot-install). |
 | Anything else | Type `claude` in the tool folder, paste the whole message and ask it to fix the problem. |

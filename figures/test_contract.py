@@ -276,6 +276,16 @@ def _panels(pg):        # two pictures, a one-line label between them, one capti
     pg.insert_text((60, 450), "\n".join([_LONG] * 6), fontsize=11)
 
 
+def _header(pg):        # running header close above the picture
+    pg.insert_text((400, 34), "9.4 Synovial Joints 331", fontsize=8)
+    _pic(pg, (150, 55, 350, 300)); pg.insert_text((150, 320), "Figure 2.1 A joint", fontsize=9)
+    pg.insert_text((60, 400), "\n".join([_LONG] * 6), fontsize=11)
+
+
+_f = _page_pdf("header.pdf", _header)
+_box = _gg.geometric_match_bbox(_f, 0, "2.1")
+check("the running header above a picture is not part of the figure",
+      _holds(_box, (150, 55, 350, 300)) and _box[1] >= 36 and _box[2] < 400, _box)
 _f = _page_pdf("scan.pdf", _scan)
 check("a page image under its OCR text keeps the scanned-page backend",
       _gs._select_backend(_pm.open(_f)[0]).backend == "caption_anchor")

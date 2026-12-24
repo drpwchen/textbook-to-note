@@ -3116,6 +3116,12 @@ def batch_dir_convert(root_dir: Path, force: bool = False, force_surya: bool = F
         all_pdfs.append((pdf, rel))
 
     print(f"Found {len(all_pdfs)} PDFs to convert (skipped {len(completed_set)} completed)")
+    office = sorted(p.name for p in root_dir.rglob("*") if p.is_file() and not p.name.startswith("~$")
+                    and p.suffix.lower() in (".doc", ".docx", ".ppt", ".pptx"))
+    if office:
+        more = f" (+{len(office) - 5})" if len(office) > 5 else ""
+        print(f"沒有轉這些 Word／PowerPoint 檔，請先另存成 PDF：{'、'.join(office[:5])}{more}"
+              f" · Not converted: save Word and PowerPoint files as PDF first.")
     if not sources:
         print(f"這個資料夾裡沒有 PDF 或 EPUB：{root_dir}。請把書放進去再跑一次。"
               f" · No PDF or EPUB in this folder. Put your books in it and run this again.")
