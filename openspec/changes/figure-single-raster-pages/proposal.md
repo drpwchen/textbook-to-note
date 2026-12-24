@@ -1,7 +1,7 @@
 # figure-single-raster-pages
 
 Tier 2 (touches `figures/figure_qc_gate.py`). One new threshold, `LEFT_OUT_PANEL_MIN`; no existing
-value changes. Not yet approved by the maintainer.
+value changes. Approved by the maintainer on 2026-12-24.
 
 ## Why
 
