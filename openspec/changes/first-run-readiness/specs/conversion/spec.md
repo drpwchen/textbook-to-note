@@ -16,6 +16,17 @@ Chinese and English, naming the problem and the next step, and exit 1.
 - **WHEN** it is converted
 - **THEN** stdout contains `沒下載完整`, no `[SCAN]`, no traceback, and the exit code is 1
 
+#### Scenario: Cut-off download that still shows its page count
+- **GIVEN** a PDF cut off so that fitz repairs it and counts its pages, while a page object or a
+  page's content stream is gone, and no OCR engine is set up
+- **WHEN** it is converted
+- **THEN** stdout contains `沒下載完整`, no traceback, and the exit code is 1
+
+#### Scenario: Repaired file with a real blank page (failure case)
+- **GIVEN** a complete PDF with a wrong `startxref` offset and a page without `/Contents`
+- **WHEN** it is converted
+- **THEN** it is converted, not called damaged
+
 #### Scenario: Missing folder (failure case)
 - **GIVEN** `--batch-dir nothere` and no such folder
 - **THEN** stdout contains `找不到資料夾` and the exit code is 2

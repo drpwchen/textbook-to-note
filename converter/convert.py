@@ -2671,6 +2671,20 @@ def load_progress() -> dict:
     return {"completed": [], "errors": []}
 
 
+def _lost_objects(doc) -> bool:
+    """A cut-off file that fitz repaired can still count every page while a page, or its text, is
+    gone. A page that is really blank has a readable page object and simply no content stream."""
+    for i in range(doc.page_count):
+        try:
+            page = doc[i]
+            doc.xref_object(page.xref)
+            if not all(doc.xref_is_stream(x) for x in page.get_contents()):
+                return True
+        except Exception:
+            return True
+    return False
+
+
 def source_problem(path, ocr: bool = False) -> str | None:
     """Why this file cannot be converted, as one line a non-programmer can act on, or None.
 
@@ -2701,8 +2715,10 @@ def source_problem(path, ocr: bool = False) -> str | None:
             return (f"這個 PDF 有密碼保護，工具不會破解：{p.name}。請改用沒有密碼的版本。"
                     f" · This PDF is password-protected. Use a copy without a password.")
         if doc.page_count == 0:
-            return f"這個 PDF 沒有任何頁面：{p.name}。 · This PDF has no pages."
+            return damaged      # what most cut-off PDFs with object streams look like to fitz
         repaired = doc.is_repaired
+        if repaired and not ocr and _lost_objects(doc):
+            return damaged
     finally:
         doc.close()
     if repaired and not ocr:    # fitz repairs a cut-off file and shows empty pages; pdfplumber, which

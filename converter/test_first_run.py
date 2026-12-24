@@ -37,6 +37,42 @@ def completed(out):
     return json.loads(f.read_text(encoding="utf-8"))["completed"] if f.exists() else "no progress file"
 
 
+def hand_pdf(streams, table_first=False):
+    """A PDF written by hand, so page 2's objects sit at the end and can be cut off. A page whose
+    stream is None has no /Contents. `table_first` puts the xref table at the top, as a linearized
+    file does, so pdfplumber still opens what is left after a cut."""
+    objs = {1: b"<< /Type /Catalog /Pages 2 0 R >>",
+            3: b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"}
+    kids, n = [], 4
+    for text in streams:
+        ref = b""
+        kids.append(n)
+        if text is not None:
+            ref = b" /Contents %d 0 R" % (n + 1)
+            body = b"BT /F1 12 Tf 14 TL 72 720 Td " + (b"(" + text + b") Tj T* ") * 30 + b"ET"
+            objs[n + 1] = b"<< /Length %d >>\nstream\n%s\nendstream" % (len(body), body)
+        objs[n] = (b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+                   b"/Resources << /Font << /F1 3 0 R >> >>%s >>" % ref)
+        n += 2
+    objs[2] = b"<< /Type /Pages /Count %d /Kids [%s] >>" % (len(kids), b" ".join(b"%d 0 R" % k for k in kids))
+    head, size = b"%PDF-1.7\n", max(objs) + 1
+
+    def table(at, offset):
+        rows = b"".join(b"%010d 00000 n \n" % at[i] if i in at else b"0000000000 65535 f \n"
+                        for i in range(1, size))
+        return (b"xref\n0 %d\n0000000000 65535 f \n%strailer\n<< /Size %d /Root 1 0 R >>\n"
+                b"startxref\n%d\n%%%%EOF\n" % (size, rows, size, offset))
+
+    pos = len(head) + (len(table(dict.fromkeys(objs, 0), len(head))) if table_first else 0)
+    body, at = bytearray(), {}
+    for num in sorted(objs):
+        at[num] = pos + len(body)
+        body += b"%d 0 obj\n%s\nendobj\n" % (num, objs[num])
+    xref = len(head) if table_first else pos + len(body)
+    out = head + table(at, xref) + body if table_first else head + body + table(at, xref)
+    return bytes(out), at, xref
+
+
 def make_inputs(root):
     for d in ("mixed", "empty", "retry"):
         (root / d).mkdir()
@@ -51,9 +87,19 @@ def make_inputs(root):
     (root / "mixed" / "c broken.pdf").write_bytes(b"not a pdf")
     whole = SAMPLE.read_bytes()
     (root / "cut").mkdir()
-    for name, data in (("cut half", whole[:len(whole) // 2]), ("cut end", whole[:-2000]),
+    with pymupdf.open(str(SAMPLE)) as packed_doc:
+        packed = packed_doc.tobytes(garbage=3, deflate=True, use_objstms=1)
+    for name, data in (("cut half", whole[:len(whole) // 2]), ("cut packed", packed[:len(packed) // 2]), ("cut end", whole[:-2000]),
                        ("login page", b"<!doctype html><html><body>Please log in</body></html>")):
         (root / "cut" / f"{name}.pdf").write_bytes(data)
+    two, at, _ = hand_pdf([b"first page " * 8, b"second page " * 8], table_first=True)
+    (root / "pages").mkdir()
+    (root / "pages" / "cut page.pdf").write_bytes(two[:at[6]])         # page 2 and its text gone
+    (root / "pages" / "cut text.pdf").write_bytes(two[:at[7]])         # page 2 there, its text gone
+    blank, _, xref = hand_pdf([b"first page " * 8, None])
+    (root / "blank").mkdir()
+    (root / "blank" / "blank page.pdf").write_bytes(
+        blank.replace(b"startxref\n%d" % xref, b"startxref\n%d" % (xref + 7)))
     (root / "mixed" / "d sample.pdf").write_bytes(SAMPLE.read_bytes())
     (root / "notes.docx").write_bytes(b"x")
     (root / "empty" / "handout.docx").write_bytes(b"x")
@@ -71,6 +117,7 @@ with tempfile.TemporaryDirectory() as tmp:
         "empty": ["--batch-dir", root / "empty"], "retry": ["--batch-dir", root / "retry"],
         "cut": ["--batch-dir", root / "cut"], "cut1": [root / "cut" / "cut end.pdf"],
         "batch": ["--batch-dir", mixed, "--glossary-pairs"],
+        "pages": ["--batch-dir", root / "pages"], "blank": ["--batch-dir", root / "blank"],
     }
     with ThreadPoolExecutor(4) as ex:
         got = dict(zip(runs, ex.map(lambda k: convert(root / ("out_" + k), *runs[k]), runs)))
@@ -93,8 +140,16 @@ with tempfile.TemporaryDirectory() as tmp:
           "沒下載完整" in out and code == 1 and "Traceback" not in out + err, (code, out[-300:], err[-300:]))
     code, out, err = got["cut"]
     check("batch: cut-off downloads and a web page named .pdf are called damaged, never a scan",
-          all(f"PDF：{n}.pdf" in out for n in ("cut half", "cut end", "login page"))
+          all(f"PDF：{n}.pdf" in out for n in ("cut half", "cut packed", "cut end", "login page"))
           and "[SCAN]" not in out and code == 1 and "Traceback" not in out + err, (code, out[-900:]))
+
+    code, out, err = got["pages"]
+    check("batch: a cut-off file that still shows its page count is called damaged",
+          all(f"PDF：{n}.pdf" in out for n in ("cut page", "cut text")) and "Converted: 0" in out
+          and code == 1 and "Traceback" not in out + err, (code, out[-900:]))
+    code, out, err = got["blank"]
+    check("batch: a repaired but complete file with a blank page is still converted",
+          "Converted: 1" in out and code == 0, (code, out[-600:], err[-300:]))
 
     code, out, err = got["batch"]
     book = root / "out_batch" / "d sample"
