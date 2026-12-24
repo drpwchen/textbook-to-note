@@ -23,10 +23,10 @@ def check(name, cond, detail=""):
     results.append((name, bool(cond), detail))
 
 
-def convert(out, *args):
+def convert(out, *args, **extra):
     env = {k: v for k, v in os.environ.items()
            if k not in ("SURYA_VENV_PY", "SURYA_ADAPTER", "BOOKS_DIR", "T2N_RUNIN_PAIRS")}
-    env.update(OUTPUT_DIR=str(out), T2N_UPDATE_CHECK="0", PYTHONIOENCODING="utf-8")
+    env.update(OUTPUT_DIR=str(out), T2N_UPDATE_CHECK="0", PYTHONIOENCODING="utf-8", **extra)
     p = subprocess.run([sys.executable, "-B", str(HERE / "convert.py"), *map(str, args)],
                        capture_output=True, env=env, timeout=300)
     return p.returncode, p.stdout.decode("utf-8"), p.stderr.decode("utf-8", "replace")
@@ -174,6 +174,35 @@ with tempfile.TemporaryDirectory() as tmp:
     code, out, _ = got["retry"]
     done = completed(root / "out_retry")
     check("a book that failed is not recorded as completed", "[ERR]" in out and done == [], (out[-300:], done))
+
+    # An OCR engine that dies part-way: both runs must try the scan.
+    (root / "ocr").mkdir()
+    (root / "ocr" / "scan.pdf").write_bytes((mixed / "a scan.pdf").read_bytes())
+    (root / "bad_adapter.py").write_text("import sys; sys.exit('CUDA out of memory')\n", encoding="utf-8")
+    ocr = {"SURYA_VENV_PY": sys.executable, "SURYA_ADAPTER": str(root / "bad_adapter.py")}
+    first, second = (convert(root / "out_ocr", "--batch-dir", root / "ocr", **ocr)[1] for _ in range(2))
+    done = completed(root / "out_ocr")
+    check("a book whose OCR failed is not recorded as completed, and is tried again",
+          all("surya OCR failed" in o for o in (first, second)) and done == [], (second[-300:], done))
+
+    # A chapter split that fails after full_text.md was written: the next run finishes the book.
+    (root / "split").mkdir()
+    (root / "split" / "book.pdf").write_bytes(SAMPLE.read_bytes())
+    os.utime(root / "split" / "book.pdf", (1e9, 1e9))
+    boom = ("import sys; sys.path.insert(0, sys.argv[1]); import convert as c\n"
+            "def locked(*a, **k): raise PermissionError('chapter file is open')\n"
+            "c.split_into_chapters = locked; c.batch_dir_convert(c.Path(sys.argv[2]))\n")
+    env = dict(os.environ, OUTPUT_DIR=str(root / "out_split"), T2N_UPDATE_CHECK="0", PYTHONIOENCODING="utf-8")
+    p = subprocess.run([sys.executable, "-B", "-c", boom, str(HERE), str(root / "split")],
+                       capture_output=True, env=env, timeout=300)
+    first = p.stdout.decode("utf-8", "replace")
+    code, out, _ = convert(root / "out_split", "--batch-dir", root / "split")
+    chapters = list((root / "out_split" / "book").glob("ch*.md"))
+    check("a book whose chapter split failed is converted again on the next run",
+          "chapter file is open" in first and "Converted: 1" in out and chapters
+          and completed(root / "out_split") == ["book.pdf"], (first[-200:], out[-300:], len(chapters)))
+    code, out, _ = convert(root / "out_split", "--batch-dir", root / "split")
+    check("a finished book is still skipped afterwards", "Found 0 PDFs" in out, out[-200:])
 
 
 # The two READMEs carry the same commands, and what they name exists.

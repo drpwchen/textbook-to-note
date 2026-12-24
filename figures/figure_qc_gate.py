@@ -610,6 +610,14 @@ def geometric_match_bbox(pdf_path: str, page_idx: int, fig_id: str) -> tuple | N
         if not tgt:
             return None
         tgt = _drop_rasters_beyond_text(tgt, body_blocks, direction)
+        # A body paragraph between the caption and even the nearest raster: the figure is something
+        # else (a vector drawing), and that raster must not be returned as it.
+        near = tgt[0]
+        lo, hi = ((max(c["bot"] for c in tgt_caps), near[1]) if direction == "above"
+                  else (near[3], min(c["top"] for c in tgt_caps)))
+        if any(t[1] >= lo - 2 and t[3] <= hi + 2 and t[2] > near[0] and t[0] < near[2]
+               for t in body_blocks):
+            return None
         # raster union (the figure's image panels)
         rx0 = min(b[0] for b in tgt); ry0 = min(b[1] for b in tgt)
         rx1 = max(b[2] for b in tgt); ry1 = max(b[3] for b in tgt)

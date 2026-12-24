@@ -57,3 +57,26 @@ least 3 lines of `PROSE_LINE_MIN` characters or more) separates from the raster 
 - **GIVEN** two rasters above one caption with a one-line label between them
 - **WHEN** the figure is extracted
 - **THEN** both rasters are in the crop
+
+### Requirement: A picture behind a body paragraph is not the caption's figure
+
+When a body paragraph (at least 3 lines of `PROSE_LINE_MIN` characters or more) lies between a
+caption and the raster nearest to it, overlapping that raster horizontally, the system SHALL NOT
+match the figure by raster geometry: the figure is something else on the page, such as a vector
+drawing.
+
+#### Scenario: Vector figure with an unrelated photo further down the page (failure case)
+- **GIVEN** a page holding a vector diagram, its caption, a body paragraph and then a photo
+- **WHEN** the diagram's figure is extracted
+- **THEN** the status is `fail` and `file` is null
+
+#### Scenario: Unrelated photo above the vector figure (failure case)
+- **GIVEN** a page holding a photo, a body paragraph, a vector diagram and its caption
+- **WHEN** the diagram's figure is extracted
+- **THEN** the status is `fail` and `file` is null
+
+#### Scenario: Text in the other column
+- **GIVEN** a two-column page with a picture and its caption in one column and a paragraph at the
+  height between them in the other column
+- **WHEN** the figure is extracted
+- **THEN** the picture is matched

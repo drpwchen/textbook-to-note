@@ -3122,6 +3122,9 @@ def batch_dir_convert(root_dir: Path, force: bool = False, force_surya: bool = F
         sys.exit(2)
     progress = load_progress()
     completed_set = set(progress["completed"])
+    # Books whose conversion started and did not finish: their full_text.md is not proof of
+    # anything, so the mtime shortcut below does not apply to them.
+    unfinished = set(progress.get("unfinished", []))
     already_converted = load_already_converted()
 
     # Find all PDFs and EPUBs
@@ -3180,7 +3183,7 @@ def batch_dir_convert(root_dir: Path, force: bool = False, force_surya: bool = F
         full_text_path = out_dir / "full_text.md"
 
         # Skip if md exists and is newer than PDF (unless force)
-        if not force and full_text_path.exists():
+        if not force and full_text_path.exists() and rel not in unfinished:
             if full_text_path.stat().st_mtime > pdf.stat().st_mtime:
                 completed_set.add(rel)
                 continue
@@ -3224,6 +3227,13 @@ def batch_dir_convert(root_dir: Path, force: bool = False, force_surya: bool = F
             save_progress(progress)
             continue
 
+        # Saved before the work starts, so an error or a closed window leaves the book to be retried.
+        completed_set.discard(rel)
+        unfinished.add(rel)
+        progress["completed"] = list(completed_set)
+        progress["unfinished"] = sorted(unfinished)
+        save_progress(progress)
+
         if ocr_reason:
             print(f"  [{ocr_reason}] {pdf.name} → Surya OCR", flush=True)
             try:
@@ -3249,12 +3259,14 @@ def batch_dir_convert(root_dir: Path, force: bool = False, force_surya: bool = F
                     print(f"    [warn] chapter split on Surya output failed: {se}", flush=True)
                 run_entries.append(_triage_entry(folder_name, pdf, stats, chapters,
                                                  [f"routed through Surya OCR ({ocr_reason})"]))
-            except Exception as e:
+                completed_set.add(rel)
+                unfinished.discard(rel)
+            except Exception as e:  # not marked completed: the next run tries this book again
                 err_msg = f"{rel}: surya OCR failed: {e}"
                 errors.append(err_msg)
                 print(f"  [ERR] {pdf.stem}: surya OCR failed: {e}", flush=True)
-            completed_set.add(rel)
             progress["completed"] = list(completed_set)
+            progress["unfinished"] = sorted(unfinished)
             progress["errors"] = list(set(progress.get("errors", []) + errors))
             save_progress(progress)
             continue
@@ -3300,6 +3312,7 @@ def batch_dir_convert(root_dir: Path, force: bool = False, force_surya: bool = F
             total_tables_done += stats["tables"]
             total_fig_refs_done += stats["fig_refs"]
             completed_set.add(rel)
+            unfinished.discard(rel)
 
         except Exception as e:  # not marked completed: the next run tries this book again
             err_msg = f"{rel}: {e}"
@@ -3308,6 +3321,7 @@ def batch_dir_convert(root_dir: Path, force: bool = False, force_surya: bool = F
 
         # Save progress after each book
         progress["completed"] = list(completed_set)
+        progress["unfinished"] = sorted(unfinished)
         progress["errors"] = list(set(progress.get("errors", []) + errors))
         save_progress(progress)
 

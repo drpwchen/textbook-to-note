@@ -36,10 +36,14 @@ those taken from pages with a single picture are worth a look, see the first fix
 - **`figure_remap.py extract` returned a paragraph, or a slice of the figure, as `pass` / `exact`.**
   A born-digital page with one picture and fewer than ten text blocks was taken for a scan, and the
   figure guessed from ink density. Such a page now uses the picture its caption owns. On 120 figures
-  sampled from three whole open textbooks, 40 crops had been body text and 15 incomplete; now none
-  are, and 4 are refused. On the bundled sample 19 of 19 figures are right (11 before). A page
-  without a picture is refused instead of returning text, and an icon or QR code beyond a paragraph
-  is no longer joined to the figure, nor is the running header above it. No quality threshold changed.
+  sampled from three whole open textbooks, 40 crops had been body text and 15 incomplete; now one
+  is still body text, none are incomplete, and 4 are refused. On the bundled sample 19 of 19 figures
+  are right (11 before). An icon or QR code beyond a paragraph is no longer joined to the figure,
+  nor is the running header above it. No quality threshold changed. Still open: on a page without a
+  picture, a sentence that begins with "Figure 10.3" can be taken for the caption and the text above
+  it returned, so look at a crop before using it.
+- **A figure drawn with vectors could come back as an unrelated photo** elsewhere on the page. When a
+  paragraph lies between the caption and the nearest picture, the figure is now refused.
 - **One scanned, locked or damaged file ended a whole batch in a traceback** when it came first in a
   new output folder. The other books are now converted, and the exit code is 1.
 - **Mistakes are explained in one line, in Chinese and English, with the next step**: a missing file
@@ -53,7 +57,9 @@ those taken from pages with a single picture are worth a look, see the first fix
   converts as before.
 - Converting a single scanned PDF printed `[OK]` and wrote an empty file; it now warns.
 - A book that failed (an EPUB without pandoc, for example) was recorded as completed and skipped for
-  good; the next run now tries it again.
+  good; the next run now tries it again. That covers an OCR run that stopped part-way and a failure
+  after the full text was already written. A book an earlier version recorded this way stays
+  recorded: convert it with `--force`.
 - With the glossary option on, a heading the PDF stores after the terms stayed below the entries, and
   the first page of entries was filed under the previous section.
 - The commit guard for contributors printed an error on every command in Claude Code on computers

@@ -297,6 +297,40 @@ _f = _page_pdf("panels.pdf", _panels)
 check("panels with a short label between them stay together",
       _holds(_gg.geometric_match_bbox(_f, 0, "2.1"), (150, 60, 450, 380)),
       _gg.geometric_match_bbox(_f, 0, "2.1"))
+
+
+def _vector(pg, top):   # a flow diagram drawn with paths: no raster
+    pg.draw_rect(_pm.Rect(80, top, 530, top + 260), color=(.1, .3, .5), fill=(.8, .86, .92))
+    for i in range(4):
+        box = _pm.Rect(95 + i % 2 * 225, top + 15 + i // 2 * 125, 297 + i % 2 * 225, top + 125 + i // 2 * 125)
+        pg.draw_rect(box, color=(0, 0, 0), fill=(.25, .45, .65))
+        pg.insert_text((box.x0 + 6, box.y0 + 18), f"Step {i + 1}", fontsize=10, color=(1, 1, 1))
+
+
+def _photo_below(pg):   # vector figure, caption, body paragraph, unrelated photo
+    _vector(pg, 70); pg.insert_text((80, 350), "Figure 2.1 A flow diagram", fontsize=9)
+    pg.insert_text((60, 390), "\n".join([_LONG] * 8), fontsize=11); _pic(pg, (60, 560, 190, 690))
+
+
+def _photo_above(pg):   # unrelated photo, body paragraph, vector figure, caption
+    _pic(pg, (60, 50, 190, 180)); pg.insert_text((60, 195), "\n".join([_LONG] * 5), fontsize=11)
+    _vector(pg, 300); pg.insert_text((80, 580), "Figure 2.1 A flow diagram", fontsize=9)
+
+
+def _two_columns(pg):   # paragraph beside, not between, a picture and its caption
+    _pic(pg, (40, 80, 290, 280)); pg.insert_text((40, 420), "Figure 2.1 A picture", fontsize=9)
+    pg.insert_text((320, 300), "\n".join([_LONG[:40]] * 6), fontsize=11)
+
+
+for _draw, _what in ((_photo_below, "below"), (_photo_above, "above")):
+    _f = _page_pdf(f"vector_{_what}.pdf", _draw)
+    _r = fr.extract(book="t", fig_id="2.1", caption="", out=_tmp / f"v{_what}.png", pdf=_f, page=1, source="pdf")
+    check(f"a photo behind a paragraph {_what} a vector figure is not returned as that figure",
+          _r["status"] == "fail" and _r["file"] is None, _r)
+_f = _page_pdf("columns.pdf", _two_columns)
+_box = _gg.geometric_match_bbox(_f, 0, "2.1")
+check("a paragraph in the other column does not separate a picture from its caption",
+      _box is not None and _holds(_box, (40, 80, 290, 280)), _box)
 _doc.close()
 import shutil as _sh  # noqa: E402
 _sh.rmtree(_tmp, ignore_errors=True)

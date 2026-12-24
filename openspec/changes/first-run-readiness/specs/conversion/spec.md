@@ -48,6 +48,16 @@ one, and exit 1.
 - **WHEN** `--batch-dir` runs
 - **THEN** the sample's `full_text.md` exists and the exit code is 1
 
+#### Scenario: OCR stops part-way (failure case)
+- **GIVEN** a scanned book and an OCR engine that fails while reading it
+- **WHEN** `--batch-dir` runs twice
+- **THEN** both runs try the book and it is not recorded as completed
+
+#### Scenario: Failure after the full text was written
+- **GIVEN** a book whose chapter split fails after `full_text.md` was written
+- **WHEN** `--batch-dir` runs again
+- **THEN** the book is converted again, not skipped because `full_text.md` is newer than the PDF
+
 **Negative constraints**
 - A book that failed MUST NOT be recorded as completed.
 
@@ -132,4 +142,3 @@ Every other line keeps content-stream order.
   (`T2N_TABLE_*`, figure QC).
 - MUST NOT drop or duplicate a line: every line of the page appears exactly once.
 - MUST NOT become default-ON without a corpus measurement showing corrections only.
-

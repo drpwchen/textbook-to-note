@@ -26,13 +26,16 @@ Two causes:
   body paragraph is refused.
 - A running header is no longer taken for a label of the figure under it.
 - A raster separated from the caption's nearest raster by a body paragraph is not part of the figure.
+- A caption whose nearest raster lies behind a body paragraph gets no raster: the page is refused
+  instead of returning an unrelated photo for a vector figure.
 
 ## Not doing
 
 - No change to `WHITESPACE_FILL_MIN`, `TEXT_BLEED_CHAR_MAX`, `PROSE_LINE_MIN` or any pre-gate value.
 - No change for real scans: a page image under the text keeps the scanned backend and its checks.
 - No new environment variable and no new contract key.
-- No detection of vector-only figures: such a page can now be refused where it returned text.
+- No detection of vector figures: such a page is refused. A vector figure with an unrelated picture and
+  no body paragraph between that picture and the caption can still return the picture.
 
 ## Risk
 
@@ -41,4 +44,4 @@ tests and by the measurement in `tasks.md`.
 
 ## Affected specs
 
-- `openspec/specs/figure-extraction/spec.md` — four requirements added
+- `openspec/specs/figure-extraction/spec.md` — five requirements added
