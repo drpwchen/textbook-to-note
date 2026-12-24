@@ -1,6 +1,7 @@
 # User content — never commit book files or generated output
 books/
 output/
+/notes/
 cache/
 *.pdf
 !examples/sample/*.pdf

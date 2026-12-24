@@ -67,6 +67,7 @@ jobs:
           python test_release_hardening.py
           python test_update_check.py
           python test_install_requirements.py
+          python test_first_run.py
       - name: Run figures contract tests
         shell: bash
         working-directory: figures
@@ -120,6 +121,27 @@ jobs:
           grep -F "33p, 5t, 40f, 3 pseudo-table rejected" "$RUNNER_TEMP/quickstart.log"
           grep -F "config valid 10 files" "$RUNNER_TEMP/quickstart.log"
           grep -F "1/1 books pass" "$RUNNER_TEMP/quickstart.log"
+      # The beginner path of README.md, as printed there: its own venv, no activation
+      - name: README beginner steps 3-4 (macOS / Linux)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          rm -rf .venv output corpus
+          awk '/^### 3\. /{on=1} /^### 5\. /{on=0} on && /^```bash/{inb=1; next} inb && /^```/{inb=0; next} on && inb' README.md > "$RUNNER_TEMP/readme.sh"
+          cat "$RUNNER_TEMP/readme.sh"
+          bash -e "$RUNNER_TEMP/readme.sh" 2>&1 | tee "$RUNNER_TEMP/readme.log"
+          grep -F "Converted: 1" "$RUNNER_TEMP/readme.log"
+          grep -F "{'valid': 1}" "$RUNNER_TEMP/readme.log"
+      - name: README beginner steps 3-4 (Windows PowerShell 5.1, scripts disabled)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          rm -rf .venv output corpus
+          awk '/^### 3\. /{on=1} /^### 5\. /{on=0} on && /^```powershell/{inb=1; next} inb && /^```/{inb=0; next} on && inb' README.md | tr -d '\r' > readme-steps.txt
+          cat readme-steps.txt
+          powershell.exe -NoProfile -ExecutionPolicy Restricted -Command "Get-Content readme-steps.txt | ForEach-Object { Invoke-Expression \$_ }" 2>&1 | tee "$RUNNER_TEMP/readme.log"
+          grep -F "Converted: 1" "$RUNNER_TEMP/readme.log"
+          grep -F "{'valid': 1}" "$RUNNER_TEMP/readme.log"
 
   # Default Windows, not UTF-8 mode: stdout is cp1252 (as on a Western-European Windows with
   # output redirected). The CLIs must print "?" for what cp1252 cannot encode, not crash.

@@ -5,3 +5,6 @@
 # of exactly how this defence dies.
 .githooks/*  text eol=lf
 *.sh         text eol=lf
+# The commit guard is for people changing this repo. A ZIP download is for people using it.
+.claude/        export-ignore
+.githooks/      export-ignore

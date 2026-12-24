@@ -1,6 +1,12 @@
 # CLAUDE.md — which audience are you?
 
-This repo has two kinds of AI reader, and they need different files.
+This repo has three kinds of AI reader, and they need different files.
+
+**You are using the installed tool for a user** (writing a note, answering from their books,
+converting another book) → follow [`workflows/note-writing.md`](workflows/note-writing.md) for a
+note, and "Token guardrails" in [`AGENTS.md`](AGENTS.md) for anything that reads `corpus/`. Run
+scripts with the Python in `.venv`. Do not edit the tool itself; nothing further on this page
+applies to you.
 
 **You are setting this tool up for a user** (they said "read AGENTS.md and set this up") →
 read [`AGENTS.md`](AGENTS.md). Nothing on this page applies to you.

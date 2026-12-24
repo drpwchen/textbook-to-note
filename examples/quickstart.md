@@ -2,6 +2,8 @@
 
 [繁體中文版在下方 ↓](#繁體中文快速上手)
 
+Never used a terminal? Follow [From nothing to your first note](../README.md#first-time-from-nothing-to-your-first-note) instead.
+
 This walks one real textbook chapter through the pipeline: the bundled sample
 [`examples/sample/`](sample/) is Chapter 1 of OpenStax *Anatomy and Physiology*
 (CC BY 4.0, 33 pages — [attribution](sample/ATTRIBUTION.md)). Steps 1–4 need only Python;
@@ -83,7 +85,7 @@ reproduced here (Smart App Control was off on the test machine).
 ```bash
 mkdir books
 cp examples/sample/OpenStax_Anatomy-and-Physiology-Ch1_1e_2013.pdf books/
-python converter/convert.py --batch-dir books
+python converter/convert.py --batch-dir books --glossary-pairs
 ```
 
 Expected:
@@ -199,6 +201,8 @@ the PowerShell block of step 1 is not run there.
 
 ## 繁體中文快速上手
 
+沒用過終端機的人，請改走[從零到第一份筆記](../README.zh-TW.md#第一次用從零到第一份筆記)。
+
 用隨附的範例走完整條 pipeline：[`examples/sample/`](sample/) 是 OpenStax《Anatomy and
 Physiology》第 1 章（CC BY 4.0，33 頁，[出處與授權](sample/ATTRIBUTION.md)）。第 1–4 步只要
 Python；第 5 步的語意搜尋是選配。
@@ -271,7 +275,7 @@ Python 和路徑（不要選路徑在 `uv\python` 底下的），`py -V:3.14 -m 
 ```bash
 mkdir books
 cp examples/sample/OpenStax_Anatomy-and-Physiology-Ch1_1e_2013.pdf books/
-python converter/convert.py --batch-dir books
+python converter/convert.py --batch-dir books --glossary-pairs
 ```
 
 應該看到 `33p, 5t, 40f, 3 pseudo-table rejected` 和 `Converted: 1`。markdown 在

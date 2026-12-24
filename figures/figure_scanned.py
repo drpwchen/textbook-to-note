@@ -54,6 +54,7 @@ CAPTION_RE = re.compile(
 SCANNED_COVERAGE_MIN = 0.92
 SCANNED_TEXT_BLOCK_MAX = 6
 ASSIGNABLE_RASTER_MIN = 2
+TEXT_OUTSIDE_MIN = 0.5           # more of the text than this beside the rasters = born-digital
 INK_FILL_MIN_FOR_TIGHTEN = 0.15
 ROW_THRESH_ANATOMY = 0.025
 ROW_THRESH_DEFAULT = 0.10
@@ -197,6 +198,24 @@ def _covers_most_of_page(bb, pw, ph, threshold=0.92) -> bool:
     return area / (pw * ph) >= threshold
 
 
+def _text_outside_rasters(page, raster_bboxes) -> float:
+    """Share of the page's text characters that lie outside every raster (0.0 without text).
+
+    A scan carries its OCR text on top of the page image; a born-digital page sets its text
+    beside the pictures.
+    """
+    total = outside = 0
+    for b in page.get_text("blocks"):
+        if len(b) > 6 and b[6] != 0:
+            continue
+        n = sum(1 for ch in b[4] if not ch.isspace())
+        cx, cy = (b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0
+        total += n
+        if not any(r[0] <= cx <= r[2] and r[1] <= cy <= r[3] for r in raster_bboxes):
+            outside += n
+    return outside / total if total else 0.0
+
+
 def _select_backend(page) -> BackendDecision:
     """Capability-based backend selection. Operates on raw fitz page.
 
@@ -245,6 +264,13 @@ def _select_backend(page) -> BackendDecision:
         return BackendDecision("geometric", 0.75,
                                (f"assignable={len(assignable)}",
                                 f"text_blocks={text_block_count}",
+                                f"fonts={len(fonts)}"))
+    # One picture beside the page's own text, however few blocks that text makes: born-digital.
+    # The scanned backend would guess the figure from ink density and can return a paragraph.
+    if (assignable and has_fonts and not has_fullpage_raster
+            and _text_outside_rasters(page, raster_bboxes) > TEXT_OUTSIDE_MIN):
+        return BackendDecision("geometric", 0.75,
+                               (f"assignable={len(assignable)}", "text_outside_rasters",
                                 f"fonts={len(fonts)}"))
     # Category 1: pure scanned (or default fallback)
     return BackendDecision("caption_anchor", 0.9,
@@ -426,14 +452,14 @@ def _compute_region_pts(target_caption: CaptionMatch,
 def _tighten_within(crop_pil, row_thresh: float = ROW_THRESH_DEFAULT,
                     pad: int = 10):
     """Find figure body within a crop by ink-density. Trims whitespace + minor
-    text bleed. Returns (PIL image, ink_fill_ratio). ink_fill_ratio is the
+    text bleed. Returns (PIL image, ink_fill_ratio, crop box in pixels). ink_fill_ratio is the
     fraction of the tight-crop area that is non-whitespace — used by the
     region-tighten ambiguity guard (Phase 2 hardens this; Phase 1 just logs).
     """
     try:
         import numpy as np
     except ImportError:
-        return (crop_pil, 1.0)
+        return (crop_pil, 1.0, (0, 0, *crop_pil.size))
     arr = np.array(crop_pil.convert("RGB"))
     h, w = arr.shape[:2]
     gray = np.mean(arr, axis=2)
@@ -460,10 +486,10 @@ def _tighten_within(crop_pil, row_thresh: float = ROW_THRESH_DEFAULT,
         else:
             i += 1
     if not runs:
-        return (crop_pil, 0.0)
+        return (crop_pil, 0.0, (0, 0, *crop_pil.size))
     r0, r1 = max(runs, key=lambda r: r[1] - r[0])
     if r1 - r0 < 50:
-        return (crop_pil, 0.0)
+        return (crop_pil, 0.0, (0, 0, *crop_pil.size))
     # Column tighten within the row band
     band = ink[r0:r1]
     col_density = band.mean(axis=0)
@@ -480,7 +506,7 @@ def _tighten_within(crop_pil, row_thresh: float = ROW_THRESH_DEFAULT,
         else:
             i += 1
     if not col_runs:
-        return (crop_pil, 0.0)
+        return (crop_pil, 0.0, (0, 0, *crop_pil.size))
     merged = [col_runs[0]]
     for s, e in col_runs[1:]:
         if s - merged[-1][1] < 60:
@@ -494,7 +520,7 @@ def _tighten_within(crop_pil, row_thresh: float = ROW_THRESH_DEFAULT,
     # Recompute ink fill on the tight area
     tight_arr = np.array(tight.convert("L"))
     fill = float((tight_arr < 220).mean())
-    return (tight, fill)
+    return (tight, fill, (c0, r0, c1, r1))
 
 
 # ─── QC for scanned crops ────────────────────────────────────────────────────
@@ -511,6 +537,32 @@ def _run_scanned_qc(crop_path: Path) -> tuple[bool, list[str]]:
     ok, msg = qc_whitespace_borders(crop_path)
     reasons.append(f"whitespace:{msg}")
     return (ok, reasons)
+
+
+def _body_text_in_crop(pdf_path: str, page_idx: int, bbox) -> int:
+    """Characters of body paragraphs inside the crop, on a page that is not a scan (else 0).
+
+    On a scan the OCR text covers the figure too, so it says nothing about the crop.
+    """
+    import pymupdf as fitz
+    from figure_qc_gate import is_body_paragraph
+    doc = fitz.open(pdf_path)
+    try:
+        page = doc[page_idx]
+        rasters = [im["bbox"] for im in page.get_image_info() if im.get("bbox")]
+        if _text_outside_rasters(page, rasters) <= TEXT_OUTSIDE_MIN:
+            return 0
+        n = 0
+        for b in page.get_text("blocks"):
+            if (len(b) > 6 and b[6] != 0) or not is_body_paragraph(b[4].splitlines()):
+                continue
+            w = min(b[2], bbox[2]) - max(b[0], bbox[0])
+            h = min(b[3], bbox[3]) - max(b[1], bbox[1])
+            if w > 0 and h > 0 and w * h > 0.5 * (b[2] - b[0]) * (b[3] - b[1]):
+                n += len(b[4].strip())
+        return n
+    finally:
+        doc.close()
 
 
 # ─── Debug dump ──────────────────────────────────────────────────────────────
@@ -616,13 +668,20 @@ def extract_scanned(pdf_path: str, page_idx: int, fig_id: str, caption: str,
 
     is_anatomy = bool(re.search(r"\bAnatomy\b", caption, re.IGNORECASE))
     row_thresh = ROW_THRESH_ANATOMY if is_anatomy else ROW_THRESH_DEFAULT
-    tight, ink_fill = _tighten_within(crop, row_thresh=row_thresh)
+    tight, ink_fill, tight_box = _tighten_within(crop, row_thresh=row_thresh)
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     tight.save(out_path)
 
     # Scanned QC
     qc_ok, qc_reasons = _run_scanned_qc(out_path)
+    if qc_ok:
+        crop_pts = tuple((o + v) / scale for o, v in
+                         zip((px_bbox[0], px_bbox[1]) * 2, tight_box))
+        n = _body_text_in_crop(pdf_path, page_idx, crop_pts)
+        if n:
+            qc_ok = False
+            qc_reasons.append(f"text_bleed:body paragraph in crop ({n} chars)")
     if not qc_ok:
         try:
             out_path.unlink()

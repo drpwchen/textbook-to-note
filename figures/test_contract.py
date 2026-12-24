@@ -208,6 +208,89 @@ check("extract CLI, far-off page: stdout still one JSON object, status fail, exi
 for _p in [*HERE.glob("_test_contract_cli*"), *HERE.glob("_test_contract_tmp*")]:
     _p.unlink(missing_ok=True)
 
+# One picture beside a few paragraphs is a born-digital page, not a scan (openspec change
+# figure-single-raster-pages). Before it, 1.15 and 1.18 came back as a paragraph of body text and
+# 1.3 / 1.14 / 1.19 as a slice of the figure, all with status pass.
+import tempfile  # noqa: E402
+import pymupdf as _pm  # noqa: E402
+import figure_qc_gate as _gg  # noqa: E402
+import figure_scanned as _gs  # noqa: E402
+
+_tmp = Path(tempfile.mkdtemp())
+_gg.QC_LOG_PATH = _tmp / "qc_log.json"
+_doc = _pm.open(SAMPLE_PDF)
+
+
+def _holds(box, raster):
+    return (box is not None and box[0] <= raster[0] + 1 and box[1] <= raster[1] + 1
+            and box[2] >= raster[2] - 1 and box[3] >= raster[3] - 1)
+
+
+for _fig, _page in (("1.3", 4), ("1.4", 6), ("1.5", 7), ("1.14", 20), ("1.15", 21), ("1.18", 24), ("1.19", 25)):
+    _raster = max((i["bbox"] for i in _doc[_page - 1].get_image_info()),
+                  key=lambda b: (b[2] - b[0]) * (b[3] - b[1]))
+    _r = fr.extract(book="t", fig_id=_fig, caption="", out=_tmp / f"{_fig}.png",
+                    pdf=str(SAMPLE_PDF), page=_page, source="pdf")
+    _size = (0, 0)
+    if _r["file"]:
+        from PIL import Image as _I
+        with _I.open(_r["file"]) as _im:
+            _size = _im.size
+    check(f"sample Fig {_fig}: the whole picture is in the crop",
+          _r["status"] == "pass" and _gs._select_backend(_doc[_page - 1]).backend == "geometric"
+          and _holds(_gg.geometric_match_bbox(str(SAMPLE_PDF), _page - 1, _fig), _raster)
+          and _size[1] >= 2 * (_raster[3] - _raster[1]) - 2, (_r["status"], _r["reason"], _size))
+
+_r = fr.extract(book="t", fig_id="1.11", caption="", out=_tmp / "1.11.png", pdf=str(SAMPLE_PDF), page=16, source="pdf")
+_box = _gg.geometric_match_bbox(str(SAMPLE_PDF), 15, "1.11")
+check("sample Fig 1.11: the QR code two paragraphs above is not part of the figure",
+      _r["status"] == "pass" and _box[1] > 376 and _holds(_box, (164, 390, 448, 623)), (_r["reason"], _box))
+
+_LONG = "This is a line of ordinary running text that is long enough to count as prose."
+
+
+def _page_pdf(name, draw):
+    d = _pm.open(); pg = d.new_page(width=612, height=792); draw(pg)
+    f = _tmp / name; d.save(f); d.close(); return str(f)
+
+
+def _pic(pg, rect):
+    pm = _pm.Pixmap(_pm.csRGB, _pm.IRect(0, 0, 60, 60), False); pm.set_rect(pm.irect, (40, 90, 160))
+    pg.insert_image(_pm.Rect(rect), pixmap=pm, keep_proportion=False)
+
+
+def _scan(pg):          # page image with margins, its OCR text on top of it
+    _pic(pg, (30, 40, 582, 752))
+    pg.insert_text((60, 100), "\n".join([_LONG] * 6), fontsize=9, render_mode=3)
+    pg.insert_text((60, 600), "Figure 2.1 A scanned figure", fontsize=9, render_mode=3)
+
+
+def _no_picture(pg):    # caption and paragraphs only
+    pg.insert_text((60, 100), "\n".join([_LONG] * 12), fontsize=11)
+    pg.insert_text((60, 400), "Figure 2.1 A figure drawn elsewhere", fontsize=9)
+
+
+def _panels(pg):        # two pictures, a one-line label between them, one caption
+    _pic(pg, (150, 60, 450, 200)); pg.insert_text((250, 215), "(a) before", fontsize=9)
+    _pic(pg, (150, 230, 450, 380)); pg.insert_text((150, 400), "Figure 2.1 Two panels", fontsize=9)
+    pg.insert_text((60, 450), "\n".join([_LONG] * 6), fontsize=11)
+
+
+_f = _page_pdf("scan.pdf", _scan)
+check("a page image under its OCR text keeps the scanned-page backend",
+      _gs._select_backend(_pm.open(_f)[0]).backend == "caption_anchor")
+_f = _page_pdf("nopic.pdf", _no_picture)
+_r = fr.extract(book="t", fig_id="2.1", caption="", out=_tmp / "n.png", pdf=_f, page=1, source="pdf")
+check("a caption without a picture is refused, body text is never the figure",
+      _r["status"] == "fail" and _r["file"] is None and "text_bleed" in _r["reason"], _r)
+_f = _page_pdf("panels.pdf", _panels)
+check("panels with a short label between them stay together",
+      _holds(_gg.geometric_match_bbox(_f, 0, "2.1"), (150, 60, 450, 380)),
+      _gg.geometric_match_bbox(_f, 0, "2.1"))
+_doc.close()
+import shutil as _sh  # noqa: E402
+_sh.rmtree(_tmp, ignore_errors=True)
+
 # internal gate CLI is guarded
 proc = subprocess.run(
     [sys.executable, str(HERE / "figure_qc_gate.py"), "gate",

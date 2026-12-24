@@ -128,6 +128,7 @@ RETRY_LIMIT = 2                  # vision-guided crop retries before escalation
 # and let extraction swallow overlay labels that sit outside the raster rect.
 PROSE_LINE_MIN = 35              # a text line >= this many chars = prose (caption/body);
                                  # shorter scattered lines = figure labels (axis nums, anatomy/EMG)
+BODY_LINES_MIN = 3               # a block with >= this many such lines = a body paragraph
 LABEL_REACH = 36                 # pt: overlay label within this of the figure box is part of it
 
 
@@ -480,6 +481,26 @@ def normalize_fig_id(raw: str) -> str:
     return s.lower()
 
 
+def is_body_paragraph(lines: list[str]) -> bool:
+    """A text block with BODY_LINES_MIN or more long lines: running text, never a figure label."""
+    return sum(len(ln.strip()) >= PROSE_LINE_MIN for ln in lines) >= BODY_LINES_MIN
+
+
+def _drop_rasters_beyond_text(rasters: list, body_blocks: list, direction: str) -> list:
+    """Keep the rasters on the caption's side of any body paragraph (a QR code or icon higher up
+    the page is nearest to the same caption, but belongs to something else)."""
+    ordered = sorted(rasters, key=lambda b: b[1] if direction == "above" else -b[3])
+    kept = ordered[:1]
+    near = ordered[0]
+    for b in ordered[1:]:
+        lo, hi = (near[3], b[1]) if direction == "above" else (b[3], near[1])
+        x0, x1 = min(near[0], b[0]), max(near[2], b[2])
+        if not any(t[1] >= lo - 2 and t[3] <= hi + 2 and t[2] > x0 and t[0] < x1
+                   for t in body_blocks):
+            kept.append(b)
+    return kept
+
+
 def geometric_match_bbox(pdf_path: str, page_idx: int, fig_id: str) -> tuple | None:
     """Direction-agnostic caption↔image matching (deterministic, no VLM).
 
@@ -504,6 +525,7 @@ def geometric_match_bbox(pdf_path: str, page_idx: int, fig_id: str) -> tuple | N
         captions = []
         label_spans = []   # short lines = figure overlay labels (axis nums, anatomy/EMG)
         prose_blocks = []  # body / caption paragraphs = hard figure boundaries
+        body_blocks = []   # running text only: separates a figure from other rasters
         for block in page.get_text("dict").get("blocks", []):
             if block.get("type", 0) != 0:
                 continue
@@ -541,6 +563,8 @@ def geometric_match_bbox(pdf_path: str, page_idx: int, fig_id: str) -> tuple | N
                 bb = block.get("bbox")
                 if bb:
                     prose_blocks.append(tuple(bb))
+                    if not CAPTION_RE.match(joined[0]) and is_body_paragraph(joined):
+                        body_blocks.append(tuple(bb))
         images = [im["bbox"] for im in page.get_image_info(xrefs=True)
                   if im.get("bbox") and not is_decoration(im["bbox"], pw, ph)]
         doc.close()
@@ -584,6 +608,7 @@ def geometric_match_bbox(pdf_path: str, page_idx: int, fig_id: str) -> tuple | N
                 tgt_caps.append(c)
         if not tgt:
             return None
+        tgt = _drop_rasters_beyond_text(tgt, body_blocks, direction)
         # raster union (the figure's image panels)
         rx0 = min(b[0] for b in tgt); ry0 = min(b[1] for b in tgt)
         rx1 = max(b[2] for b in tgt); ry1 = max(b[3] for b in tgt)

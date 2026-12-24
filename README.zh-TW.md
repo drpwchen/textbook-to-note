@@ -4,9 +4,129 @@
 
 [English README → README.md](README.md)
 
-**第一次來？→ [5 分鐘快速上手](examples/quickstart.md#繁體中文快速上手)**：轉換隨附的範例章節，讓 Claude 依它回答並附頁碼。skill 以 plugin 安裝：[以 Claude Code plugin 安裝](#以-claude-code-plugin-安裝)。
+**沒寫過程式？→ [從零到第一份筆記](#第一次用從零到第一份筆記)**，照著貼就能做完。熟悉終端機的人看 [5 分鐘快速上手](examples/quickstart.md#繁體中文快速上手)；skill 以 plugin 安裝：[以 Claude Code plugin 安裝](#以-claude-code-plugin-安裝)。
 
 > 🧋 省了你時間的話，[請我喝杯飲料](https://drpwchen.com/support/)。
+
+## 第一次用：從零到第一份筆記
+
+沒寫過程式也可以照著做。你會用隨附的範例章節（OpenStax《Anatomy and Physiology》第 1 章，開放授權）做出一份有頁碼、有附圖的筆記，之後換成自己的書。整段約 30 分鐘，多半在等下載。
+
+### 開始前先知道
+
+| | |
+|---|---|
+| **電腦** | Windows 10／11 或 Mac（Apple 晶片、Intel 都可以）。不需要顯示卡。硬碟留 1 GB。 |
+| **會下載什麼** | Python、Claude Code、這個工具（約 4 MB）、它的套件（約 120 MB，裝好約 310 MB）。 |
+| **費用** | 轉檔免費。寫筆記那一步用 Claude Code，要有付費的 Claude 訂閱（Pro 以上），免費帳號不能用。 |
+| **什麼會離開你的電腦** | 轉檔（第 4 步）全部在自己電腦上做，書不會上傳。寫筆記（第 5 步）時，Claude 讀到的段落和圖片會送到 Anthropic。另外，工具一天最多問 GitHub 一次有沒有新版，不附帶你的任何資料。 |
+| **不要放進來的** | 病歷、檢查報告、任何可以認出病人的資料。 |
+| **書要什麼樣子** | 可以用滑鼠選取文字的 PDF。掃描檔（整頁是圖片）和有密碼的 PDF，這個基本安裝轉不了，工具會直接告訴你。 |
+
+### 1. 安裝 Python
+
+到 [python.org/downloads](https://www.python.org/downloads/) 按下載按鈕，打開下載的檔案，一路按「下一步」或「Install」。
+
+### 2. 下載這個工具
+
+1. 按[這個連結下載 ZIP](https://github.com/drpwchen/textbook-to-note/archive/refs/heads/main.zip)，解壓縮到「下載」資料夾。不要放在 OneDrive 或 iCloud 會同步的資料夾。
+2. 打開解壓後的資料夾，一直點進去，直到看見 `README.md` 和 `requirements.txt`。這一層就是下面說的「工具資料夾」。
+3. 在工具資料夾裡打開終端機（輸入指令的視窗）：
+   - **Windows 11**：在資料夾空白處按右鍵 →「在終端機中開啟」。**Windows 10**：點檔案總管上方的網址列，輸入 `powershell` 按 Enter。
+   - **Mac**：打開「終端機」App，輸入 `cd` 和一個空格，把工具資料夾拖進視窗，按 Enter。
+
+以後每次要用，都是先在工具資料夾裡打開終端機。
+
+### 3. 安裝套件（只做一次，約 1–5 分鐘，看網速）
+
+一次貼一行，按 Enter，等它跑完再貼下一行。畫面跑出很多英文是正常的。
+
+**Windows**
+
+```powershell
+py -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+```
+
+**Mac**
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+```
+
+最後看到 `Successfully installed` 就成功了。後面若有黃色的 `[notice] A new release of pip`，不用理它。
+
+### 4. 把範例章節轉成文字（約 10 秒）
+
+**Windows**
+
+```powershell
+.venv\Scripts\python converter/convert.py --batch-dir examples/sample --glossary-pairs
+.venv\Scripts\python converter/convert.py --resplit output --out corpus --pdf-root examples/sample --split-config examples/sample/_split_config.json
+```
+
+**Mac**
+
+```bash
+.venv/bin/python converter/convert.py --batch-dir examples/sample --glossary-pairs
+.venv/bin/python converter/convert.py --resplit output --out corpus --pdf-root examples/sample --split-config examples/sample/_split_config.json
+```
+
+第一行要看到 `Converted: 1`，第二行要看到 `{'valid': 1}`。工具資料夾裡會多出 `corpus` 資料夾，每一節是一個文字檔。
+
+### 5. 請 Claude 寫第一份筆記（約 5–10 分鐘）
+
+先安裝 Claude Code（只做一次）。貼上一行，安裝時畫面不會動，等它結束，然後**關掉終端機，回到工具資料夾重新打開**：
+
+- **Windows**：`irm https://claude.ai/install.ps1 | iex`
+- **Mac**：`curl -fsSL https://claude.ai/install.sh | bash`
+
+輸入 `claude` 按 Enter，第一次會打開瀏覽器請你登入，並問你信不信任這個資料夾，選「是」。接著把下面整段貼進去：
+
+```text
+工具已經裝好，不用重裝。請照 workflows/note-writing.md 寫一份「體內恆定（Homeostasis）」的繁體中文筆記，中間不用停下來問我。
+- 只用 corpus/ 裡的教科書內容。每一條都附書名、章節和印刷頁碼（用 _manifest.json 的 page_labels 換算）；書上沒有的不要寫。
+- 放進 Figure 1.10 和 Figure 1.11：用 figures/figure_remap.py extract 抽圖，原始 PDF 在 examples/sample/，Python 用 .venv 裡的那一個。放進筆記前先打開圖，確認和圖說相符。
+- 存成 notes/homeostasis.md，圖片放 notes/images/，另外存一份可以用瀏覽器打開的 notes/homeostasis.html。
+- 寫完後逐條對回原文，告訴我檔案在哪裡、哪幾條需要我自己對 PDF。
+```
+
+Claude 要執行指令或寫檔案時會先問你，看過之後選「Yes」。完成後，到工具資料夾的 `notes` 裡，點兩下 `homeostasis.html` 就能看。
+
+AI 還是可能寫錯。劑量、閾值、禁忌症一定要翻回 PDF 對照，頁碼就是為了這件事附上的。
+
+### 6. 換成自己的書
+
+1. 在工具資料夾裡新增一個 `books` 資料夾，把 PDF 放進去。
+2. 跑這兩行。書超過 200 頁時，工具會先告訴你大約要等多久。
+
+   **Windows**
+
+   ```powershell
+   .venv\Scripts\python converter/convert.py --batch-dir books --glossary-pairs
+   .venv\Scripts\python converter/convert.py --resplit output --out corpus --pdf-root books
+   ```
+
+   **Mac**
+
+   ```bash
+   .venv/bin/python converter/convert.py --batch-dir books --glossary-pairs
+   .venv/bin/python converter/convert.py --resplit output --out corpus --pdf-root books
+   ```
+3. 輸入 `claude`，貼上第 5 步那段話，改掉主題、圖號、檔名，並把 `examples/sample/` 換成 `books/`。
+
+### 卡住的時候
+
+| 看到什麼 | 怎麼做 |
+|---|---|
+| `py` 或 `python3` 找不到 | Python 沒裝好，或裝完沒有重開終端機。關掉重開再試；還是不行就重做第 1 步。 |
+| Mac 跳出「需要命令列開發者工具」 | 按「取消」，先完成第 1 步，再重開終端機。 |
+| `needs Python 3.10 or newer` | 電腦裡的 Python 太舊。做第 1 步裝新版，刪掉 `.venv` 資料夾，重做第 3 步。 |
+| `No such file or directory`、找不到 `requirements.txt` | 終端機不在工具資料夾裡。回第 2 步的第 3 點。 |
+| `應用程式控制原則已封鎖此檔案` | 看[這一段說明](examples/quickstart.md#windows出現應用程式控制原則已封鎖此檔案)。 |
+| `claude` 找不到 | 關掉終端機重開。還是不行，看 [Claude Code 的安裝排解](https://code.claude.com/docs/en/troubleshoot-install)。 |
+| 其他看不懂的訊息 | 在工具資料夾輸入 `claude`，把整段訊息貼給它，加一句「請幫我解決，用中文說明」。 |
 
 ## 為什麼做這個
 

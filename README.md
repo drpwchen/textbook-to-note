@@ -4,11 +4,131 @@
 
 Turn your own PDF textbooks into an AI-searchable knowledge base and structured, fully-cited notes — figures included. A local-first pipeline that spends (almost) zero LLM tokens on the heavy lifting and reserves the frontier model for the one thing it's uniquely good at: synthesizing a note you can actually learn from.
 
-[繁體中文說明 → README.zh-TW.md](README.zh-TW.md)
+**[繁體中文說明，含沒寫過程式也能照做的步驟 → README.zh-TW.md](README.zh-TW.md#第一次用從零到第一份筆記)**
 
-**New here? → [5-minute quickstart](examples/quickstart.md)**: convert a bundled sample chapter and have Claude answer from it with page citations. Skills as a plugin: [Install as a Claude Code plugin](#install-as-a-claude-code-plugin).
+**Never programmed? → [From nothing to your first note](#first-time-from-nothing-to-your-first-note).** At home in a terminal? → [5-minute quickstart](examples/quickstart.md). Skills as a plugin: [Install as a Claude Code plugin](#install-as-a-claude-code-plugin).
 
 > 🧋 Saved you some time? [Buy me a drink](https://drpwchen.com/en/support/).
+
+## First time: from nothing to your first note
+
+No programming needed. You turn the bundled sample chapter (OpenStax *Anatomy and Physiology*, ch. 1, openly licensed) into a note with page numbers and figures, then do the same with your own book. Allow about 30 minutes, most of it downloads.
+
+### Before you start
+
+| | |
+|---|---|
+| **Computer** | Windows 10/11 or a Mac (Apple silicon or Intel). No graphics card needed. 1 GB of free disk. |
+| **Downloads** | Python, Claude Code, this tool (about 4 MB) and its packages (about 120 MB, 310 MB installed). |
+| **Cost** | Converting is free. Writing the note uses Claude Code, which needs a paid Claude plan (Pro or higher). |
+| **What leaves your computer** | Converting (step 4) runs entirely on your computer; your books are not uploaded. While writing a note (step 5), the passages and figures Claude reads are sent to Anthropic. The tool also asks GitHub at most once a day whether a new version exists, with none of your data. |
+| **Do not put in** | Patient records, reports, or anything that identifies a patient. |
+| **Which books work** | PDFs whose text you can select with the mouse. Scans and password-protected PDFs do not work with this basic install; the tool tells you so. |
+
+### 1. Install Python
+
+Go to [python.org/downloads](https://www.python.org/downloads/), press the download button, open the file and accept the defaults.
+
+### 2. Download this tool
+
+1. [Download the ZIP](https://github.com/drpwchen/textbook-to-note/archive/refs/heads/main.zip) and unpack it in your Downloads folder, not in a folder that OneDrive or iCloud syncs.
+2. Open the unpacked folder until you see `README.md` and `requirements.txt`. This is the "tool folder" below.
+3. Open a terminal (a window for typing commands) in the tool folder:
+   - **Windows 11**: right-click an empty spot in the folder → "Open in Terminal". **Windows 10**: click the address bar of File Explorer, type `powershell`, press Enter.
+   - **Mac**: open the Terminal app, type `cd` and a space, drag the tool folder into the window, press Enter.
+
+Whenever you use the tool, start by opening a terminal in the tool folder.
+
+### 3. Install the packages (once, about 1–5 minutes depending on your connection)
+
+Paste one line at a time and wait for it to finish. A lot of scrolling text is normal.
+
+**Windows**
+
+```powershell
+py -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+```
+
+**Mac**
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+```
+
+`Successfully installed` means it worked. Ignore `[notice] A new release of pip` after it.
+
+### 4. Convert the sample chapter (about 10 seconds)
+
+**Windows**
+
+```powershell
+.venv\Scripts\python converter/convert.py --batch-dir examples/sample --glossary-pairs
+.venv\Scripts\python converter/convert.py --resplit output --out corpus --pdf-root examples/sample --split-config examples/sample/_split_config.json
+```
+
+**Mac**
+
+```bash
+.venv/bin/python converter/convert.py --batch-dir examples/sample --glossary-pairs
+.venv/bin/python converter/convert.py --resplit output --out corpus --pdf-root examples/sample --split-config examples/sample/_split_config.json
+```
+
+The first line should end with `Converted: 1`, the second with `{'valid': 1}`. A `corpus` folder appears, with one text file per section.
+
+### 5. Have Claude write the first note (about 5–10 minutes)
+
+Install Claude Code once. Paste one line, wait (nothing moves while it installs), then **close the terminal and open a new one in the tool folder**:
+
+- **Windows**: `irm https://claude.ai/install.ps1 | iex`
+- **Mac**: `curl -fsSL https://claude.ai/install.sh | bash`
+
+Type `claude` and press Enter. The first time, it opens the browser for you to log in and asks whether you trust this folder; choose yes. Then paste all of this:
+
+```text
+The tool is already installed; do not reinstall it. Follow workflows/note-writing.md and write a note on homeostasis, without stopping to ask me.
+- Use only the textbook content in corpus/. Give every point its book, chapter and printed page number (convert with page_labels in _manifest.json); leave out anything the book does not say.
+- Include Figure 1.10 and Figure 1.11: extract them with figures/figure_remap.py extract, the PDF is in examples/sample/, use the Python inside .venv. Open each image and check it against its caption before you use it.
+- Save it as notes/homeostasis.md with the images in notes/images/, plus a copy I can open in a browser as notes/homeostasis.html.
+- Then check every point against the source text, and tell me where the files are and which points I should check in the PDF myself.
+```
+
+Claude asks before it runs a command or writes a file; read it and choose "Yes". When it is done, double-click `homeostasis.html` in the `notes` folder.
+
+AI can still be wrong. Always check doses, thresholds and contraindications against the PDF; that is what the page numbers are for.
+
+### 6. Use your own books
+
+1. Create a folder named `books` in the tool folder and put your PDFs in it.
+2. Run these two lines. For a book over 200 pages the tool first says about how long it will take.
+
+   **Windows**
+
+   ```powershell
+   .venv\Scripts\python converter/convert.py --batch-dir books --glossary-pairs
+   .venv\Scripts\python converter/convert.py --resplit output --out corpus --pdf-root books
+   ```
+
+   **Mac**
+
+   ```bash
+   .venv/bin/python converter/convert.py --batch-dir books --glossary-pairs
+   .venv/bin/python converter/convert.py --resplit output --out corpus --pdf-root books
+   ```
+3. Type `claude` and paste the text of step 5 with your own topic, figure numbers and file names, and `books/` instead of `examples/sample/`.
+
+### When you are stuck
+
+| You see | Do this |
+|---|---|
+| `py` or `python3` not found | Python is missing, or the terminal was open while you installed it. Open a new terminal; if that fails, repeat step 1. |
+| A Mac dialog about "command line developer tools" | Press Cancel, finish step 1, open a new terminal. |
+| `needs Python 3.10 or newer` | Your Python is too old. Do step 1, delete the `.venv` folder, repeat step 3. |
+| `No such file or directory`, or `requirements.txt` not found | The terminal is not in the tool folder. See step 2, point 3. |
+| `An Application Control policy has blocked this file` | See [this section](examples/quickstart.md#windows-an-application-control-policy-has-blocked-this-file). |
+| `claude` not found | Open a new terminal. If that fails, see [Claude Code's troubleshooting](https://code.claude.com/docs/en/troubleshoot-install). |
+| Anything else | Type `claude` in the tool folder, paste the whole message and ask it to fix the problem. |
 
 ## Why I built this
 

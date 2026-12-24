@@ -552,10 +552,11 @@ def column_sorted_text(page) -> str | None:
 # a geometric re-sort was tried and rejected: it glues the running header onto a definition
 # continued from the previous page (they share the top baseline).
 #
-# Opt-in: T2N_RUNIN_PAIRS=1 (default off; unset = byte-identical plain get_text()).
+# Opt-in: --glossary-pairs or T2N_RUNIN_PAIRS=1 (default off; unset = byte-identical plain get_text()).
 RUNIN_BASELINE_TOL = 1.5      # pt: term and definition first line share a baseline within this
 RUNIN_MAX_GAP_FRAC = 0.04     # definition starts at most this share of page width right of the term
 RUNIN_MIN_PAIRS = 3           # fewer stream-separated pairs than this → page left alone
+RUNIN_HEADING_MIN_RATIO = 1.2 # a line this much larger than the terms, above them, is their heading
 
 
 def _span_bold(span) -> bool:
@@ -583,6 +584,7 @@ def runin_paired_text(page) -> str | None:
                 continue
             inked = [s for s in spans if s.get("text", "").strip()]
             lines.append({"block": bi, "bbox": ln["bbox"], "base": spans[0]["origin"][1],
+                          "size": max(s.get("size", 0) for s in inked),
                           "text": txt,
                           # rotated text is kept in the output but never paired
                           "upright": tuple(round(v, 3) for v in ln.get("dir", (1.0, 0.0)))
@@ -649,9 +651,21 @@ def runin_paired_text(page) -> str | None:
         entry_of[ti] = body
         consumed.update(body)
 
+    # A heading printed above the first entry but stored after the terms ("KEY TERMS") goes back
+    # above the entries; left behind them, the chapter split would file them under the section before.
+    first = min(separated)
+    top = min(lines[ti]["bbox"][1] for ti in separated)
+    size = max(lines[ti]["size"] for ti in separated)
+    heads = [i for i, ln in enumerate(lines)
+             if i > first and i not in consumed and i not in pairs and ln["upright"]
+             and ln["bbox"][3] <= top + RUNIN_BASELINE_TOL
+             and ln["size"] >= size * RUNIN_HEADING_MIN_RATIO]
+
     out = []
     for i, ln in enumerate(lines):
-        if i in consumed:
+        if i == first:
+            out.extend(lines[h]["text"] for h in heads)
+        if i in consumed or i in heads:
             continue
         if i in entry_of:
             body = "\n".join(lines[k]["text"].strip() for k in entry_of[i])
@@ -2563,7 +2577,8 @@ def convert_epub(epub_path: str, out_dir: Path, label: str = "",
 
     if not shutil.which("pandoc"):
         raise RuntimeError(
-            "pandoc not found on PATH — install from pandoc.org, needed only for EPUB input"
+            "pandoc not found on PATH — install from pandoc.org, needed only for EPUB input. "
+            "轉 EPUB 要先裝 pandoc（https://pandoc.org/installing.html），裝好後重開終端機再跑一次；PDF 不需要它。"
         )
 
     subprocess.run(
@@ -2656,7 +2671,44 @@ def load_progress() -> dict:
     return {"completed": [], "errors": []}
 
 
+def source_problem(path) -> str | None:
+    """Why this file cannot be converted, as one line a non-programmer can act on, or None."""
+    p = Path(path)
+    if not p.exists():
+        return (f"找不到檔案：{p}。請確認檔名和資料夾；路徑有空格時要用英文雙引號包起來。"
+                f" · File not found. Check the name and folder; put a path with spaces in double quotes.")
+    if p.is_dir():
+        return (f"這是資料夾：{p}。整個資料夾要轉，請用 --batch-dir \"{p}\"。"
+                f" · This is a folder. Use --batch-dir to convert a whole folder.")
+    if p.suffix.lower() == ".epub":
+        return None
+    if p.suffix.lower() != ".pdf":
+        return (f"只能轉 PDF 和 EPUB，這個檔案是「{p.suffix or '沒有副檔名'}」：{p.name}。Word 或 PowerPoint 請先另存成 PDF。"
+                f" · Only PDF and EPUB can be converted. Save Word or PowerPoint files as PDF first.")
+    try:
+        doc = fitz.open(str(p))
+    except Exception:
+        return (f"打不開這個 PDF，檔案可能壞了或沒下載完整：{p.name}。請用 PDF 閱讀器開開看，打不開就重新下載。"
+                f" · This PDF cannot be opened; it may be damaged or incompletely downloaded.")
+    try:
+        if doc.needs_pass:
+            return (f"這個 PDF 有密碼保護，工具不會破解：{p.name}。請改用沒有密碼的版本。"
+                    f" · This PDF is password-protected. Use a copy without a password.")
+        if doc.page_count == 0:
+            return f"這個 PDF 沒有任何頁面：{p.name}。 · This PDF has no pages."
+    finally:
+        doc.close()
+    return None
+
+
+SCAN_HELP = ("這本是掃描書或文字層壞掉，基本安裝讀不到字，所以沒有轉。最省事的做法是換成可以選取文字的電子版 PDF；"
+             "真的只有掃描檔，再請 AI 讀 docs/setup-details.md 的 Step 4.5 安裝 OCR（要另外下載好幾 GB）。"
+             " · This is a scan or has a broken text layer, so it was not converted. Use a PDF whose text "
+             "can be selected, or have your AI set up OCR (docs/setup-details.md, Step 4.5; several GB).")
+
+
 def save_progress(progress: dict):
+    PROGRESS_FILE.parent.mkdir(parents=True, exist_ok=True)
     PROGRESS_FILE.write_text(json.dumps(progress, ensure_ascii=False, indent=2), encoding='utf-8')
 
 
@@ -3034,6 +3086,10 @@ def batch_sources(root_dir: Path) -> list:
 
 def batch_dir_convert(root_dir: Path, force: bool = False, force_surya: bool = False):
     """Convert all PDFs and EPUBs in root_dir recursively."""
+    if not root_dir.is_dir():
+        print(f"[ERROR] 找不到資料夾：{root_dir}。請確認名稱，並確認終端機目前在 textbook-to-note 資料夾裡。"
+              f" · Folder not found. Check the name, and that the terminal is in the textbook-to-note folder.")
+        sys.exit(2)
     progress = load_progress()
     completed_set = set(progress["completed"])
     already_converted = load_already_converted()
@@ -3060,10 +3116,17 @@ def batch_dir_convert(root_dir: Path, force: bool = False, force_surya: bool = F
         all_pdfs.append((pdf, rel))
 
     print(f"Found {len(all_pdfs)} PDFs to convert (skipped {len(completed_set)} completed)")
+    if not sources:
+        print(f"這個資料夾裡沒有 PDF 或 EPUB：{root_dir}。請把書放進去再跑一次。"
+              f" · No PDF or EPUB in this folder. Put your books in it and run this again.")
+    elif not all_pdfs:
+        print("這個資料夾裡的書之前都轉過了，這次沒有事要做；想重轉請加 --force。"
+              " · Every book here is already converted. Add --force to convert again.")
     total_pages_done = 0
     total_tables_done = 0
     total_fig_refs_done = 0
     converted = 0
+    unreadable = []    # locked, damaged or empty files — reported, not marked completed, exit 1
     surya_failed = []  # books that needed OCR but could not get it — reported, exit 1
     errors = []
     run_entries = []   # one triage entry per book converted in this run (write_batch_manifest)
@@ -3087,6 +3150,17 @@ def batch_dir_convert(root_dir: Path, force: bool = False, force_surya: bool = F
                 continue
 
         is_epub = pdf.suffix.lower() == ".epub"
+
+        # A locked, damaged or empty file is not a scan: name the real problem, keep going with
+        # the next book, and leave it out of completed_set so a replaced file is picked up.
+        problem = source_problem(pdf)
+        if problem:
+            print(f"  [ERR] {problem}", flush=True)
+            unreadable.append(rel)
+            errors.append(f"{rel}: {problem}")
+            progress["errors"] = list(set(progress.get("errors", []) + errors))
+            save_progress(progress)
+            continue
 
         # Decide if we should route to Surya OCR (scan or fitz silent failure or forced)
         ocr_reason = None
@@ -3151,6 +3225,13 @@ def batch_dir_convert(root_dir: Path, force: bool = False, force_surya: bool = F
 
         # Convert
         try:
+            if not is_epub:
+                with fitz.open(str(pdf)) as _doc:
+                    n_pages = _doc.page_count
+                if n_pages >= LONG_BOOK_PAGES:
+                    print(f"  轉換中 · Converting {pdf.name}: {n_pages} 頁 · pages, "
+                          f"大約 · about {max(1, round(n_pages * SECONDS_PER_PAGE / 60))} 分鐘 · min. "
+                          f"畫面不動是正常的 · No output meanwhile is normal.", flush=True)
             label = pdf.stem.replace('_', ' ').replace('-', ' ')
             out_dir.mkdir(parents=True, exist_ok=True)
             if is_epub:
@@ -3182,19 +3263,21 @@ def batch_dir_convert(root_dir: Path, force: bool = False, force_surya: bool = F
             total_pages_done += stats["pages"]
             total_tables_done += stats["tables"]
             total_fig_refs_done += stats["fig_refs"]
+            completed_set.add(rel)
 
-        except Exception as e:
+        except Exception as e:  # not marked completed: the next run tries this book again
             err_msg = f"{rel}: {e}"
             errors.append(err_msg)
             print(f"  [ERR] {pdf.stem}: {e}", flush=True)
 
         # Save progress after each book
-        completed_set.add(rel)
         progress["completed"] = list(completed_set)
         progress["errors"] = list(set(progress.get("errors", []) + errors))
         save_progress(progress)
 
     print(f"\n=== Batch-dir done ===")
+    if converted:
+        print(f"轉好的檔案在 · Converted files are in: {OUTPUT_BASE.resolve()}")
     print(f"Converted: {converted} | Failed (Surya unavailable): {len(surya_failed)} | Errors: {len(errors)}")
     print(f"Pages: {total_pages_done} | Tables: {total_tables_done} | Fig refs: {total_fig_refs_done}")
     if errors:
@@ -3204,8 +3287,10 @@ def batch_dir_convert(root_dir: Path, force: bool = False, force_surya: bool = F
     if surya_failed:
         print(f"\n[FAIL] {len(surya_failed)} book(s) need Surya OCR and were NOT converted "
               f"(not marked completed; rerun after fixing): {surya_unavailable_reason()}")
+        print(f"       {SCAN_HELP}")
     triage = write_batch_manifest(run_entries)
     return {"converted": converted, "errors": errors, "surya_failed": surya_failed,
+            "unreadable": unreadable,
             "triage": triage}
 
 
@@ -3217,6 +3302,8 @@ def batch_dir_convert(root_dir: Path, force: bool = False, force_surya: bool = F
 # Report only: no md output changes and the exit code is unchanged. T2N_BATCH_TRIAGE=0 skips the
 # triage step (the manifest is still written).
 BATCH_MANIFEST = "batch_manifest.json"
+LONG_BOOK_PAGES = 200    # from this many pages on, say beforehand how long the book takes
+SECONDS_PER_PAGE = 0.3   # measured: see openspec change first-run-readiness
 BATCH_TRIAGE = "batch_triage.json"
 _TRIAGE_KEYS = ("pages", "tables", "content_loss_tables", "flag_rate", "review_queue")
 
@@ -3267,6 +3354,10 @@ def main():
     parser.add_argument("--force", action="store_true", help="Re-convert even if md exists")
     parser.add_argument("--force-surya", action="store_true", help="Force Surya OCR for all PDFs in batch-dir (bypass fitz)")
 
+    parser.add_argument("--glossary-pairs", action="store_true",
+                        help="Keep each glossary term next to its definition when the PDF stores all "
+                             "terms before all definitions (same as T2N_RUNIN_PAIRS=1)")
+
     parser.add_argument("--resplit", metavar="CORPUS",
                         help="Re-split an existing corpus (full_text.md + PDF outline) into --out; "
                              "writes _manifest.json per book; never writes to CORPUS or the PDFs")
@@ -3281,6 +3372,8 @@ def main():
                         help="--resplit: JSON {book or book/unit: pdf path} overriding PDF lookup")
 
     args = parser.parse_args()
+    if args.glossary_pairs:
+        os.environ["T2N_RUNIN_PAIRS"] = "1"
 
     if args.resplit:
         if not args.out or not args.pdf_root:
@@ -3295,7 +3388,7 @@ def main():
 
     if args.batch_dir:
         result = batch_dir_convert(Path(args.batch_dir), force=args.force, force_surya=args.force_surya)
-        if result["surya_failed"]:
+        if result["surya_failed"] or result["unreadable"]:
             sys.exit(1)
 
     elif args.batch:
@@ -3331,6 +3424,10 @@ def main():
 
     elif args.pdf_path:
         pdf_path = args.pdf_path
+        problem = source_problem(pdf_path)
+        if problem:
+            print(f"[ERROR] {problem}")
+            sys.exit(1)
 
         if Path(pdf_path).suffix.lower() == ".epub":
             # epub -> folder of chapter md files (output_path treated as a folder)
@@ -3370,6 +3467,11 @@ def main():
                 print(f"     {stats['rejected_tables']} page-frame pseudo-table(s) rejected")
             for w in stats.get("warnings", []):
                 print(f"[WARN] {w}")
+            if is_scan_only(pdf_path):
+                print("[WARN] 這個 PDF 幾乎讀不到文字，輸出檔是空的或接近空的。它應該是掃描檔：請換成可以選取文字的電子版 PDF，"
+                      "或請 AI 讀 docs/setup-details.md 的 Step 4.5。 · Almost no text was found; this looks like "
+                      "a scan, and the output is empty or nearly so. Use a PDF whose text can be selected, or see "
+                      "docs/setup-details.md, Step 4.5.")
             print(f"Output: {out_path}")
 
     else:

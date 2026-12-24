@@ -10,9 +10,21 @@ project used loose semantic versioning; from 1.0.0 it follows Semantic Versionin
 what is covered, and why a change to default output is a minor version, is in
 [`docs/versioning.md`](docs/versioning.md).
 
-## [Unreleased]
+## [1.1.0] — 2026-12-24 — A path for people who have never programmed, and figures that are the right figure
+
+**Existing corpora change** only for books with three-column pages (see below): re-convert them,
+re-run `--resplit`, rebuild the search index. Figures already extracted into notes are not touched;
+those taken from pages with a single picture are worth a look, see the first fix.
 
 ### Added
+- **README: from nothing to your first note**, in Chinese and English, for people who have never
+  used a terminal: what is downloaded, how long it takes, what leaves your computer, Windows and
+  Mac commands that need no activation (PowerShell blocks `Activate.ps1` by default), a text to
+  paste into Claude Code, and what to do when stuck.
+- **`--glossary-pairs`** for `convert.py`, the command-line form of `T2N_RUNIN_PAIRS=1`: keeps each
+  glossary term next to its definition when the PDF stores all terms first. Off by default.
+- A book of 200 pages or more announces its page count and roughly how long it will take, and a
+  batch ends by saying where the converted files are.
 - **A PaddleOCR-VL 1.8 OCR adapter** (`converter/paddleocr_vl_adapter.py`), opt-in through the
   existing adapter contract: point `SURYA_ADAPTER` / `SURYA_VENV_PY` at it. Default behaviour,
   routing and `--force-surya` are unchanged. On a 20-page Traditional-Chinese scan set it left
@@ -21,6 +33,26 @@ what is covered, and why a change to default output is a minor version, is in
   (steady state ~26) instead of 1.3, with the same accuracy scores. See `docs/surya-adapter.md`.
 
 ### Fixed
+- **`figure_remap.py extract` returned a paragraph, or a slice of the figure, as `pass` / `exact`.**
+  A born-digital page with one picture and fewer than ten text blocks was taken for a scan, and the
+  figure guessed from ink density. Such a page now uses the picture its caption owns. On 120 figures
+  sampled from three whole open textbooks, 40 crops had been body text and 15 incomplete; now none
+  are, and 4 are refused. On the bundled sample 19 of 19 figures are right (11 before). A page
+  without a picture is refused instead of returning text, and an icon or QR code beyond a paragraph
+  is no longer joined to the figure. No quality threshold changed.
+- **One scanned, locked or damaged file ended a whole batch in a traceback** when it came first in a
+  new output folder. The other books are now converted, and the exit code is 1.
+- **Mistakes are explained in one line, in Chinese and English, with the next step**: a missing file
+  or folder, a Word file, a password-protected or damaged PDF (both used to be called scans), an
+  empty folder. A missing `--batch-dir` folder exits 2; it used to print `Batch-dir done` and exit 0.
+- Converting a single scanned PDF printed `[OK]` and wrote an empty file; it now warns.
+- A book that failed (an EPUB without pandoc, for example) was recorded as completed and skipped for
+  good; the next run now tries it again.
+- With the glossary option on, a heading the PDF stores after the terms stayed below the entries, and
+  the first page of entries was filed under the previous section.
+- The commit guard for contributors printed an error on every command in Claude Code on computers
+  without a `python` command. It finds `python3` too, stays silent without either, and is no longer
+  part of the ZIP download.
 - **Installing on an Intel Mac failed while compiling a dependency.** cryptography 49 and later
   (pulled in by `pdfplumber` through `pdfminer.six`) and `pymupdf` 2.0 and later publish no x86_64
   macOS wheel. On Intel Macs they are now held below those versions (`requirements.txt` and

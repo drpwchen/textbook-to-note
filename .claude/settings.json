@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/spec-sync-guard.py\""
+            "command": "for p in python3 python; do \"$p\" -c \"\" </dev/null >/dev/null 2>&1 && exec \"$p\" \"$CLAUDE_PROJECT_DIR/.claude/hooks/spec-sync-guard.py\"; done; exit 0"
           }
         ]
       }

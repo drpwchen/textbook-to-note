@@ -89,7 +89,10 @@ blocks it; use [python.org](https://www.python.org/downloads/windows/). Details:
 [`examples/quickstart.md`](examples/quickstart.md#intel-mac).
 
 On Debian/Ubuntu `python3 -m venv` needs `sudo apt install python3-venv`. With the venv active,
-`python` is the venv's interpreter on every OS; the commands below assume it is active.
+`python` is the venv's interpreter on every OS; the commands below assume it is active. If each of
+your commands runs in a new shell, activation does not carry over: call the interpreter by path,
+`.venv/bin/python` or on Windows `.venv\Scripts\python`. That also works where PowerShell refuses
+to run `Activate.ps1`.
 (`pip install -e .` from the clone does the same and also puts `t2n-convert`,
 `t2n-post-convert` and `t2n-split-validate` on `PATH`.)
 `requirements.txt` covers **only** the core converter. EPUB needs the `pandoc`
@@ -122,6 +125,9 @@ you're doing:
 ```bash
 python converter/convert.py "path/to/one.pdf" --book-label "Author Title — Ch.1"
 ```
+
+If the book has a glossary, add `--glossary-pairs`: some PDFs store all terms before all definitions,
+and without the flag they come out as two separate lists.
 
 Check the output markdown for:
 - Readable, non-garbled text
@@ -276,7 +282,7 @@ the API is rate-limited it reads the version of `pyproject.toml` on `main` inste
       account needed) and unpack it to a NEW folder beside the old one, e.g.
       `textbook-to-note-<new version>`.
    2. Move the user's own data from the old folder into the new one — whatever of these exists:
-      `books/`, `output/`, `corpus/`, `cache/`, `.env`, and any `*.pdf` / `*.epub` the user put
+      `books/`, `output/`, `corpus/`, `notes/`, `cache/`, `.env`, and any `*.pdf` / `*.epub` the user put
       in the folder itself. These are the paths `.gitignore` lists as user content. Do not move
       `.venv/` (rebuilt in step 4) or anything else; if the user edited files that ship with the
       tool, list them and ask before going on.
