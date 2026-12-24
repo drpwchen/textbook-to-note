@@ -211,6 +211,12 @@ the model provider, and one example of how to ask the book a question.
 - **THEN** `CORPUS_DIR/<book>/_manifest.json` exists, `page_check.py status` prints `checked`, and the
   report contains all five statements
 
+#### Scenario: the agent may not look at images (failure case)
+- **GIVEN** the same on a computer whose rules forbid the agent to read page images
+- **WHEN** it finishes
+- **THEN** `CORPUS_DIR/<book>/_manifest.json` exists, `page_check.py status` prints `unchecked`, and the report
+  begins by saying that nobody has compared the text with the pages and what would have to be allowed
+
 #### Scenario: a broken old text layer
 - **GIVEN** the same with a PDF whose text layer is number codes, and an OCR engine available
 - **WHEN** it finishes

@@ -28,7 +28,7 @@ library are not checked again.
   least like the rest of it. Fifteen books with broken or missing text layers were made from the sample; twelve
   of them used to be filed as `OK`.
 - **OCR without a graphics card**: `converter/rapidocr_adapter.py`, opt-in through the existing adapter
-  contract. 4–5 seconds a page on a 12-thread desktop, against about 100 for Surya on the processor. It reads lines of
+  contract. 4–6 seconds a page on a 12-thread desktop, against about 100 for Surya on the processor. It reads lines of
   text, no tables. See `docs/surya-adapter.md`.
 
 ### Changed

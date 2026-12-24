@@ -265,11 +265,39 @@ def test_scan(root):
           code == code2 == 0 and list((out / "scan").glob("ch*.md")), (log, log2))
 
 
+def test_rapidocr_adapter(root):
+    # a stand-in for the engine: talks on stdout, reports the size it was given as one box
+    fake = root / "fake"
+    fake.mkdir()
+    (fake / "rapidocr.py").write_text(
+        "from types import SimpleNamespace as N\n"
+        "class RapidOCR:\n"
+        "    def __call__(self, im):\n"
+        "        print('engine chatter')\n"
+        "        h, w = im.shape[:2]\n"
+        "        if im.max() == 0: return N(boxes=None, txts=None)\n"
+        "        return N(boxes=[[(0, 0), (w, 0), (w, h), (0, h)]], txts=[f'{max(w, h)} px 字'])\n", encoding="utf-8")
+    for name, size, value in (("p0001.png", (2550, 3300), 255), ("p0002.png", (600, 800), 255), ("p0003.png", (60, 80), 0)):
+        pix = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, *size))
+        pix.clear_with(value)
+        pix.save(root / name)
+    p = subprocess.run([sys.executable, "-B", str(HERE / "rapidocr_adapter.py"), *(str(root / f"p000{i}.png") for i in (1, 2, 3))],
+                       capture_output=True, env=dict(os.environ, PYTHONPATH=str(fake)), timeout=120)
+    lines = [json.loads(x) for x in p.stdout.decode("utf-8").splitlines()] if p.returncode == 0 else []
+    check("rapidocr adapter: one JSON line per image, nothing else on stdout, a blank page included",
+          [x["fixture"] for x in lines] == ["p0001.png", "p0002.png", "p0003.png"] and lines[2]["blocks"] == [],
+          (p.returncode, p.stdout[:300], p.stderr[-300:]))
+    check("rapidocr adapter: a large image is shrunk to 2,000 px and its boxes are scaled back",
+          lines and lines[0]["blocks"][0]["text"] == "2000 px 字"
+          and all(abs(a - b) < 3 for a, b in zip(lines[0]["blocks"][0]["bbox"], (0, 0, 2550, 3300)))
+          and lines[1]["blocks"][0] == {"text": "800 px 字", "bbox": [0, 0, 600, 800]}, lines)
+
+
 with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp)
     make_books(root)
     with ThreadPoolExecutor(4) as ex:
-        jobs = [ex.submit(f, root) for f in (test_pages, test_repair, test_reminder, test_scan)]
+        jobs = [ex.submit(f, root) for f in (test_pages, test_repair, test_reminder, test_scan, test_rapidocr_adapter)]
     for j in jobs:
         j.result()
 

@@ -236,12 +236,12 @@ Measured on Windows 11, 12 threads, rapidocr 3.10.1 with its default PP-OCRv6 sm
 
 | | English textbook, 8 pages | Traditional Chinese, 4 pages |
 |---|---|---|
-| Time | 5.0 s/page | 4.0 s/page |
-| Words / characters not found on the page | 0–1.3% on 6 pages, 3.4% and 14.8% on the other two | 0% |
+| Time | 5.9 s/page | 4.2 s/page |
+| Words / characters lost | 0–0.6% on 7 pages, 3.8% on one | 0% |
 
-What was missing on most pages is the running header. On the 14.8% page two lines of body text came out as
-nonsense, so look at the pages here too. The Chinese pages were set in one clean font; a real scan is
-harder. It reads lines and nothing else: no tables (the cells come out as loose lines) and no headings.
+The adapter shrinks each image to the engine's own limit (2,000 px) first; left to do that itself, the engine
+read whole lines as nonsense and lost 1–15% on the same pages. The Chinese pages were set in one clean font, and
+a real scan is harder: look at the pages here too. It reads lines and nothing else: no tables (the cells come out as loose lines) and no headings.
 
 ## Alternative adapter: PaddleOCR-VL 1.8 (Traditional Chinese)
 

@@ -42,6 +42,10 @@ to install an OCR engine, and the cost before you go over 60 page images of one 
    **A page is good when** all running text is there, in reading order, no number differs, and at most 1 word
    (Chinese: 1 character) in 100 is wrong. Pictures, their inner labels and page decoration do not count.
    Do not lower this to get done.
+   **You cannot look at images here** (a rule or hook on this computer forbids it, or your model cannot see)?
+   Do not work around it. Read the texts instead: garbage, empty pages and codes show there too, and can be redone
+   as in step 3. Then skip step 4, put the book into the library unchecked, and begin the report with it: nobody has
+   compared the text with the pages, and what the user would have to allow for that.
 3. **A bad page: find out how far it goes, then redo those pages and only those.** Look at more pages until
    you can name the first and the last bad one, or know it is the whole book. Redo them with any tool below,
    put them in with `replace`, look at 12 of them again (all, when fewer), and go on until they are good.
