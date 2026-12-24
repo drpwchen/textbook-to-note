@@ -1,0 +1,87 @@
+# page-check-one-sentence
+
+Tier 2 (touches OCR routing). **Draft, not approved.** No code has been changed.
+
+## Why
+
+A PDF can carry a text layer that has nothing to do with what is printed on the page: old OCR that
+misread everything, a font whose character table is wrong, a layer shifted by a page. The converter
+copies that layer and reports success. Fifteen synthetic books were built from the bundled CC BY sample
+(33 pages each) and one self-written Chinese text, and converted with 1.1.0 (not yet released), without an OCR
+engine:
+
+| Broken text layer | Bad pages | `--batch-dir` | Triage | Single file |
+|---|---|---|---|---|
+| Page scan + old OCR layer of number codes | 33 | exit 0 | `OK` | `[OK]` |
+| Page scan + old OCR layer of wrong letters | 33 | exit 0 | `OK` | `[OK]` |
+| Page scan + old OCR layer, about 1 letter in 13 wrong | 33 | exit 0 | `OK` | `[OK]` |
+| Font table maps letters to digits | 33 | exit 0 | `OK` | `[OK]` |
+| Font table maps letters to private-use codes | 33 | **exit 1, `FITZ-FAIL`** | - | `[OK]` |
+| Font table maps letters to other letters | 33 | exit 0 | `OK` | `[OK]` |
+| Font table missing (pdfplumber shows `(cid:NN)`) | 33 | exit 0 | `OK` | `[OK]` |
+| Identity-H font, no table | 33 | exit 0 | `OK` | `[OK]` |
+| Text layer one page off | 33 | exit 0 | `OK` | `[OK]` |
+| Chinese scan read by an English OCR engine | 33 | exit 0 | `OK` | `[OK]` |
+| Number codes on pages 13-23 only | 11 | exit 0 | `OK` | `[OK]` |
+| No text on pages 13-23 only | 11 | exit 0 | `OK` | `[OK]` |
+| Private-use codes on pages 13-23 only | 11 | exit 0 | `OK` | `[OK]` |
+| Scan whose only text is a scanner-app watermark | 33 | exit 0 | **`BLOCKED`** | `[OK]` |
+| Scan with no text (control) | 33 | **exit 1, `SCAN`** | - | `[OK]` + warning |
+
+Twelve of fifteen are filed as `OK` with exit code 0.
+
+Root cause: nothing compares the text with the page. `is_scan_only()` counts characters on the first
+five pages. `detect_fitz_silent_failure()` asks, on five sampled pages, whether more than half of the
+characters are of an unusual kind; digits and Latin letters are not, however wrong they are. Triage
+looks at bytes per page. The single-file path runs neither routing check.
+
+Adding a rule per failure type does not end: each row above would need its own, and a page that is one
+page off is flawless text. A model that sees the page image and the text next to each other needs no
+rule for any of them.
+
+## What changes
+
+- After a conversion, the agent looks at about 20 pages of the book, image next to text, before it says
+  the book is done. Twelve are random, one from each twelfth of the book; eight are the pages least like
+  the rest of the same book.
+- When a page is bad, the agent finds how far the damage goes, redoes those pages by whatever route
+  works, and looks again. Pages that cannot be saved are named to the user and marked in the text.
+- One sentence ("把這本書轉成你能讀的，收進書庫") runs all of it, through the existing
+  `textbook-to-md` skill.
+- The documents state the goal, what counts as good, and the tools. They stop prescribing a diagnosis.
+
+## What is removed
+
+- `docs/ocr-ladder.md`: the four-signal silent-failure recipe and its per-page `verdict` field. The code
+  never had them.
+- The README claim that pages are scored for garble ratio, density and font risk and that only those
+  pages go to OCR. The code does not do this.
+- `skills/textbook-to-md/SKILL.md` "Quality verification" checklist, and the diagnosis steps of
+  `docs/setup-details.md` Step 4.5.
+- README step 6 as the main path. Its commands stay as the fallback.
+
+## Not doing
+
+- No new rule or threshold that recognises a kind of broken text.
+- No change to which PDFs `--batch-dir` routes to OCR, and none to the exit codes. The existing two
+  checks stay as a free first guess at the method; passing them no longer means anything.
+- No automatic install of an OCR engine.
+- No sending of a whole book to a model without the user agreeing to the stated cost.
+- No re-check of books already in a corpus.
+- No table check: the review queue and the QC gate are unchanged.
+
+## Risk
+
+- A look at 20 pages is a sample. With 10% of a 600-page book bad, the twelve random pages alone miss it
+  in 28% of cases when the bad pages are scattered and 9% when they are in one block; at 2% it is 79%
+  and 76%. The eight odd pages are there for small damage: in the prototype, on the 33-page sample, they held a single
+  bad page in 33 of 33 positions for every garbled or empty layer tried, but in 8 of 33 for a page
+  carrying its neighbour's text and 12 of 33 for mild misreadings. Small damage of those two kinds can
+  be missed, and the report to the user must not claim otherwise.
+- The images and text of the looked-at pages go to the model provider. Today conversion sends nothing.
+- The ranking has been tried on one 33-page chapter. It needs the 50-book run in `tasks.md`.
+
+## Affected specs
+
+- `openspec/specs/conversion/spec.md`: seven requirements added; "Silent extraction failure is
+  detected, not trusted" and "OCR is a ladder with the frontier model last" modified.
