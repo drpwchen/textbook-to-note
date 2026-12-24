@@ -89,7 +89,7 @@ def make_inputs(root):
     (root / "cut").mkdir()
     with pymupdf.open(str(SAMPLE)) as packed_doc:
         packed = packed_doc.tobytes(garbage=3, deflate=True, use_objstms=1)
-    for name, data in (("cut half", whole[:len(whole) // 2]), ("cut packed", packed[:len(packed) // 2]), ("cut end", whole[:-2000]),
+    for name, data in (("cut half", whole[:len(whole) // 2]), ("cut packed", packed[:len(packed) // 2]), ("cut end", whole[:-2000]), ("cut start", whole[:len(whole) * 3 // 100]),
                        ("login page", b"<!doctype html><html><body>Please log in</body></html>")):
         (root / "cut" / f"{name}.pdf").write_bytes(data)
     two, at, _ = hand_pdf([b"first page " * 8, b"second page " * 8], table_first=True)
@@ -140,7 +140,7 @@ with tempfile.TemporaryDirectory() as tmp:
           "沒下載完整" in out and code == 1 and "Traceback" not in out + err, (code, out[-300:], err[-300:]))
     code, out, err = got["cut"]
     check("batch: cut-off downloads and a web page named .pdf are called damaged, never a scan",
-          all(f"PDF：{n}.pdf" in out for n in ("cut half", "cut packed", "cut end", "login page"))
+          all(f"PDF：{n}.pdf" in out for n in ("cut half", "cut packed", "cut end", "cut start", "login page"))
           and "[SCAN]" not in out and code == 1 and "Traceback" not in out + err, (code, out[-900:]))
 
     code, out, err = got["pages"]

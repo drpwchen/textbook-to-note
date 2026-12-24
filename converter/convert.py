@@ -2719,6 +2719,8 @@ def source_problem(path, ocr: bool = False) -> str | None:
         repaired = doc.is_repaired
         if repaired and not ocr and _lost_objects(doc):
             return damaged
+    except Exception:           # some cut-off files open and only then fail, e.g. at page_count
+        return damaged
     finally:
         doc.close()
     if repaired and not ocr:    # fitz repairs a cut-off file and shows empty pages; pdfplumber, which

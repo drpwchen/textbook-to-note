@@ -48,7 +48,8 @@ those taken from pages with a single picture are worth a look, see the first fix
   empty folder. Word and PowerPoint files in a batch folder are named instead of silently skipped.
   A missing `--batch-dir` folder exits 2; it used to print `Batch-dir done` and exit 0.
 - A download cut off part-way that still showed its page count converted with blank pages and `[OK]`;
-  it is now named as damaged. A file missing only its last bytes, every page still readable,
+  it is now named as damaged, and so is one cut so early that it
+  ended the whole batch in a traceback. A file missing only its last bytes, every page still readable,
   converts as before.
 - Converting a single scanned PDF printed `[OK]` and wrote an empty file; it now warns.
 - A book that failed (an EPUB without pandoc, for example) was recorded as completed and skipped for
