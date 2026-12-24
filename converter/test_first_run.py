@@ -49,6 +49,11 @@ def make_inputs(root):
     src.save(root / "mixed" / "b locked.pdf", encryption=pymupdf.PDF_ENCRYPT_AES_256,
              user_pw="x", owner_pw="y")
     (root / "mixed" / "c broken.pdf").write_bytes(b"not a pdf")
+    whole = SAMPLE.read_bytes()
+    (root / "cut").mkdir()
+    for name, data in (("cut half", whole[:len(whole) // 2]), ("cut end", whole[:-2000]),
+                       ("login page", b"<!doctype html><html><body>Please log in</body></html>")):
+        (root / "cut" / f"{name}.pdf").write_bytes(data)
     (root / "mixed" / "d sample.pdf").write_bytes(SAMPLE.read_bytes())
     (root / "notes.docx").write_bytes(b"x")
     (root / "empty" / "handout.docx").write_bytes(b"x")
@@ -64,6 +69,7 @@ with tempfile.TemporaryDirectory() as tmp:
         "locked": [mixed / "b locked.pdf"], "broken": [mixed / "c broken.pdf"],
         "scan": [mixed / "a scan.pdf"], "nodir": ["--batch-dir", root / "nothere"],
         "empty": ["--batch-dir", root / "empty"], "retry": ["--batch-dir", root / "retry"],
+        "cut": ["--batch-dir", root / "cut"], "cut1": [root / "cut" / "cut end.pdf"],
         "batch": ["--batch-dir", mixed, "--glossary-pairs"],
     }
     with ThreadPoolExecutor(4) as ex:
@@ -73,7 +79,7 @@ with tempfile.TemporaryDirectory() as tmp:
                            ("folder", ("--batch-dir",), 1),
                            ("docx", ("只能轉 PDF 和 EPUB", "Only PDF and EPUB"), 1),
                            ("locked", ("有密碼保護", "password-protected"), 1),
-                           ("broken", ("打不開這個 PDF", "cannot be opened"), 1),
+                           ("broken", ("沒下載完整", "incompletely downloaded"), 1),
                            ("nodir", ("找不到資料夾", "Folder not found"), 2),
                            ("empty", ("沒有 PDF 或 EPUB", "No PDF or EPUB", "handout.docx", "另存成 PDF"), 0),
                            ("scan", ("[WARN]", "掃描檔"), 0)):
@@ -81,6 +87,14 @@ with tempfile.TemporaryDirectory() as tmp:
         check(f"{key}: says what is wrong, exit {rc}, no traceback",
               all(w in out for w in words) and code == rc and "Traceback" not in out + err,
               (code, out[-300:], err[-300:]))
+
+    code, out, err = got["cut1"]
+    check("a download cut off near its end: said so, exit 1, no traceback",
+          "沒下載完整" in out and code == 1 and "Traceback" not in out + err, (code, out[-300:], err[-300:]))
+    code, out, err = got["cut"]
+    check("batch: cut-off downloads and a web page named .pdf are called damaged, never a scan",
+          all(f"PDF：{n}.pdf" in out for n in ("cut half", "cut end", "login page"))
+          and "[SCAN]" not in out and code == 1 and "Traceback" not in out + err, (code, out[-900:]))
 
     code, out, err = got["batch"]
     book = root / "out_batch" / "d sample"

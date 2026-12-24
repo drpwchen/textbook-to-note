@@ -11,6 +11,11 @@ Chinese and English, naming the problem and the next step, and exit 1.
 - **WHEN** it is converted
 - **THEN** stdout contains `有密碼保護` and `password-protected`, no traceback, and the exit code is 1
 
+#### Scenario: Incomplete download
+- **GIVEN** the sample PDF cut to half its size, or a web page saved as `.pdf`
+- **WHEN** it is converted
+- **THEN** stdout contains `沒下載完整`, no `[SCAN]`, no traceback, and the exit code is 1
+
 #### Scenario: Missing folder (failure case)
 - **GIVEN** `--batch-dir nothere` and no such folder
 - **THEN** stdout contains `找不到資料夾` and the exit code is 2

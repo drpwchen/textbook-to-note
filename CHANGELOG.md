@@ -43,7 +43,8 @@ those taken from pages with a single picture are worth a look, see the first fix
 - **One scanned, locked or damaged file ended a whole batch in a traceback** when it came first in a
   new output folder. The other books are now converted, and the exit code is 1.
 - **Mistakes are explained in one line, in Chinese and English, with the next step**: a missing file
-  or folder, a Word file, a password-protected or damaged PDF (both used to be called scans), an
+  or folder, a Word file, a password-protected, damaged or incompletely
+  downloaded PDF (all used to be called scans), an
   empty folder. Word and PowerPoint files in a batch folder are named instead of silently skipped.
   A missing `--batch-dir` folder exits 2; it used to print `Batch-dir done` and exit 0.
 - Converting a single scanned PDF printed `[OK]` and wrote an empty file; it now warns.

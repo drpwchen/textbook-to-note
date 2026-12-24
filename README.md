@@ -20,7 +20,7 @@ No programming needed. You turn the bundled sample chapter (OpenStax *Anatomy an
 |---|---|
 | **Computer** | Windows 10/11 or a Mac (Apple silicon or Intel). No graphics card needed. 1 GB of free disk. |
 | **Downloads** | Python, Claude Code, this tool (about 4 MB) and its packages (about 120 MB, 310 MB installed). |
-| **Cost** | Converting is free. Writing the note uses Claude Code, which needs a paid Claude plan (Pro or higher). |
+| **Cost** | Converting is free. Writing the note uses Claude Code, which needs a paid Claude plan (Pro or higher); a free account does not work. |
 | **What leaves your computer** | Converting (step 4) runs entirely on your computer; your books are not uploaded. While writing a note (step 5), the passages and figures Claude reads are sent to Anthropic. The tool also asks GitHub at most once a day whether a new version exists, with none of your data. |
 | **Do not put in** | Patient records, reports, or anything that identifies a patient. |
 | **Which books work** | PDFs whose text you can select with the mouse. Scans and password-protected PDFs do not work with this basic install; the tool tells you so. |
@@ -75,7 +75,7 @@ python3 -m venv .venv
 .venv/bin/python converter/convert.py --resplit output --out corpus --pdf-root examples/sample --split-config examples/sample/_split_config.json
 ```
 
-Look for `Converted: 1` from the first line and `{'valid': 1}` from the second. Words like `Failed`, `Errors` or `BLOCKED` followed by 0 mean nothing is wrong. A `corpus` folder appears, with one text file per section.
+The first command's output must contain `Converted: 1`, the second's `{'valid': 1}`. Words like `Failed`, `Errors` or `BLOCKED` followed by 0 mean nothing is wrong. A `corpus` folder appears, with one text file per section.
 
 ### 5. Have Claude write the first note (about 5–10 minutes)
 
@@ -122,7 +122,7 @@ AI can still be wrong. Always check doses, thresholds and contraindications agai
    ```text
    The tool is already installed; do not reinstall it. Follow workflows/note-writing.md and write a note on [topic], without stopping to ask me.
    - Use only corpus/[the book's folder]/. Give every point its book, chapter and page number; leave out anything the book does not say.
-   - Convert page numbers to the printed ones with page_labels in _manifest.json. If page_labels is empty, open the PDF and read the number printed on that page; if there is none, write "PDF page N". Do not guess.
+   - Convert page numbers to the printed ones with page_labels in _manifest.json. If page_labels is empty, open the PDF with the pymupdf inside .venv and read the number printed on that page; if there is none, write "PDF page N". Do not guess.
    - Choose the 1 to 3 figures that help most: extract them with figures/figure_remap.py extract, the PDF is in books/, use the Python inside .venv. Open each image and check it against its caption before you use it.
    - Save it as notes/[name].md with the images in notes/images/, plus a copy I can open in a browser as notes/[name].html.
    - Then check every point against the source text, and tell me where the files are and which points I should check in the PDF myself.
@@ -136,6 +136,8 @@ AI can still be wrong. Always check doses, thresholds and contraindications agai
 | A Mac dialog about "command line developer tools" | Press Cancel, finish step 1, open a new terminal. |
 | `needs Python 3.10 or newer` | Your Python is too old. Do step 1, delete the `.venv` folder, repeat step 3. |
 | `CouldNotAutoLoadModule`, `No such file or directory`, or `requirements.txt` not found | The terminal is not in the tool folder. See step 2, point 3. |
+| `invalid` in the second command's output | The chapters of this book were not split exactly, but all the text is there. Go on, and check the chapter names yourself. |
+| Claude reports citations as `UNVERIFIABLE` | The small tool that checks chapter references does not recognise the book's name. It does not mean they are wrong; check the page numbers against the PDF. |
 | `An Application Control policy has blocked this file` | See [this section](examples/quickstart.md#windows-an-application-control-policy-has-blocked-this-file). |
 | `claude` not found | Open a new terminal. If that fails, see [Claude Code's troubleshooting](https://code.claude.com/docs/en/troubleshoot-install). |
 | Anything else | Type `claude` in the tool folder, paste the whole message and ask it to fix the problem. |

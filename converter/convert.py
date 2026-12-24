@@ -2671,8 +2671,10 @@ def load_progress() -> dict:
     return {"completed": [], "errors": []}
 
 
-def source_problem(path) -> str | None:
-    """Why this file cannot be converted, as one line a non-programmer can act on, or None."""
+def source_problem(path, ocr: bool = False) -> str | None:
+    """Why this file cannot be converted, as one line a non-programmer can act on, or None.
+
+    `ocr`: an OCR engine is set up, which can still read a damaged file fitz managed to repair."""
     p = Path(path)
     if not p.exists():
         return (f"找不到檔案：{p}。請確認檔名和資料夾；路徑有空格時要用英文雙引號包起來。"
@@ -2685,19 +2687,29 @@ def source_problem(path) -> str | None:
     if p.suffix.lower() != ".pdf":
         return (f"只能轉 PDF 和 EPUB，這個檔案是「{p.suffix or '沒有副檔名'}」：{p.name}。Word 或 PowerPoint 請先另存成 PDF。"
                 f" · Only PDF and EPUB can be converted. Save Word or PowerPoint files as PDF first.")
+    damaged = (f"這個 PDF 壞了、沒下載完整，或其實不是 PDF：{p.name}。請重新下載；如果 PDF 閱讀器打得開，"
+               f"用「列印 → 另存為 PDF」存一份新的再轉。 · This PDF is damaged, incompletely downloaded or "
+               f"not a PDF at all. Download it again, or print it to a new PDF from a PDF reader.")
     try:
         doc = fitz.open(str(p))
     except Exception:
-        return (f"打不開這個 PDF，檔案可能壞了或沒下載完整：{p.name}。請用 PDF 閱讀器開開看，打不開就重新下載。"
-                f" · This PDF cannot be opened; it may be damaged or incompletely downloaded.")
+        return damaged
     try:
+        if not doc.is_pdf:      # fitz also opens a web page saved under a .pdf name
+            return damaged
         if doc.needs_pass:
             return (f"這個 PDF 有密碼保護，工具不會破解：{p.name}。請改用沒有密碼的版本。"
                     f" · This PDF is password-protected. Use a copy without a password.")
         if doc.page_count == 0:
             return f"這個 PDF 沒有任何頁面：{p.name}。 · This PDF has no pages."
+        repaired = doc.is_repaired
     finally:
         doc.close()
+    if repaired and not ocr:    # fitz repairs a cut-off file and shows empty pages; pdfplumber, which
+        try:                    # the conversion needs as well, cannot open it
+            pdfplumber.open(str(p)).close()
+        except Exception:
+            return damaged
     return None
 
 
@@ -3159,7 +3171,7 @@ def batch_dir_convert(root_dir: Path, force: bool = False, force_surya: bool = F
 
         # A locked, damaged or empty file is not a scan: name the real problem, keep going with
         # the next book, and leave it out of completed_set so a replaced file is picked up.
-        problem = source_problem(pdf)
+        problem = source_problem(pdf, ocr=surya_available())
         if problem:
             print(f"  [ERR] {problem}", flush=True)
             unreadable.append(rel)
