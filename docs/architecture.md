@@ -9,8 +9,10 @@ hand-running scripts.
 ## Design philosophy
 
 1. **Local-first.** Every heavy-lifting step — PDF parsing, OCR, embedding,
-   image cropping — runs on your machine with open-source tools. No PDF page
-   and no textbook image is ever sent to a hosted LLM by default.
+   image cropping — runs on your machine with open-source tools, and the
+   scripts send no page and no image to a hosted LLM. The AI agent does: what
+   it opens to check a book, write a note or answer a question goes to its
+   provider, and for a scan that can be the whole book.
 2. **Zero LLM tokens for extraction.** Converting a 600-page textbook to
    markdown, indexing it for semantic search, and cropping a figure out of a
    page are all deterministic, scriptable operations. The AI agent only

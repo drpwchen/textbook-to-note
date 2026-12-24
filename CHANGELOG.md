@@ -37,8 +37,13 @@ library are not checked again.
   whose text nobody has compared with the pages. Exit codes are unchanged.
 - The message for a scan names three ways out instead of one.
 - The beginner path of both READMEs uses the sentence; the commands are kept as a fallback.
-- **What leaves your computer:** the pages Claude looks at are sent to Anthropic. The scripts
-  themselves still send nothing, and running them by hand works as before.
+- **What leaves your computer:** every page image and all text that Claude opens while it checks a book is
+  sent to Anthropic. That is about 20 pages to start with and more when it finds bad ones; for a scan or a book
+  whose text has to be recognised again it can be the whole book. In three trial runs with a 33-page chapter it was
+  23 page images for the normal PDF (plus bits of text from other pages), all 33 for the one with a broken text
+  layer, and 24 for the scan plus the text of all 33 pages. The question before going over 60 pages counts page
+  images, not text. The scripts themselves still send nothing from a book, and running them by hand works as
+  before. Both READMEs say so.
 
 ### Removed
 - Descriptions of checks the program never had: per-page scores for garble, density and font risk that

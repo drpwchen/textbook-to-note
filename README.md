@@ -21,7 +21,7 @@ No programming needed. Once it is installed, one sentence to Claude ("make this 
 | **Computer** | Windows 10/11 or a Mac (Apple silicon or Intel). No graphics card needed. 1 GB of free disk. |
 | **Downloads** | Python, Claude Code, this tool (about 4 MB) and its packages (about 120 MB, 310 MB installed). |
 | **Cost** | The tool is free. Checking a book and writing notes use Claude Code, which needs a paid Claude plan (Pro or higher); a free account does not work. Putting one book into the library is estimated to use about as much of the plan as US$1–2 at API list prices. |
-| **What leaves your computer** | Converting runs on your computer. To check a book, Claude looks at about 20 pages, image and text, and those are sent to Anthropic; tracing bad pages takes a few more, and it always asks before going over 60. The passages and figures it reads for a note or a question are sent too. All other pages stay on your computer. The tool also asks GitHub at most once a day whether a new version exists, with none of your data. |
+| **What leaves your computer** | Converting runs on your computer. Checking does not: every page image and all text that Claude opens is sent to Anthropic. It starts with about 20 pages and opens more when it finds bad ones. It asks before going over 60 page images of one book; there is no such limit for text. **A scan, or a book whose text has to be recognised again, may be sent in full**, as the text of the whole book or as every page. In three trial runs with a 33-page chapter, Claude looked at 23 pages of the normal PDF (and read bits of text from the others), at all 33 pages of the one with a broken text layer, and at 24 pages of the scan plus the text of all 33. What it reads for a note or a question is sent too. Only what Claude never opens stays on your computer. If you do not want that, do not use the sentence; run [the commands yourself](#fallback-the-commands-without-claude), which send nothing from your book. The tool also asks GitHub at most once a day whether a new version exists, with none of your data. |
 | **Do not put in** | Patient records, reports, or anything that identifies a patient. |
 | **Which books work** | Best: PDFs whose text you can select with the mouse. The text inside old scans is often wrong; Claude notices and redoes those pages. When every page is only a picture, it gives you a choice of ways. Password-protected PDFs do not work. |
 
@@ -75,7 +75,7 @@ Make the PDF in examples/sample readable for you and put it into the library
 Claude asks before it runs a command or writes a file; read it and choose "Yes". It then does all of this by itself:
 
 1. Converts the PDF to text.
-2. Compares about 20 pages with their images. Text can look normal and still not be what is printed; only the image shows it.
+2. Compares about 20 pages with their images, more when it finds bad ones. Text can look normal and still not be what is printed; only the image shows it.
 3. Finds how far bad pages go, redoes them another way and looks again, until they are right. Pages that cannot be saved are emptied and say so, so that no garbage gets into the library.
 4. Puts the book into the library (`corpus` in the tool folder) and tells you how many pages it has, how many were looked at, which are in doubt, which were sent to Anthropic, and how to ask the book a question.
 
@@ -121,6 +121,8 @@ AI can still be wrong. Always check doses, thresholds and contraindications agai
 ### Fallback: the commands, without Claude
 
 The conversion is the same as in step 4, but nobody has looked at the pages, so it ends with a line saying "Not checked against the pages". The book works all the same; to have it checked later, tell Claude "check this book".
+
+These commands send nothing from your book to anyone. As soon as you have Claude check the book, write a note from it or answer a question about it, what Claude reads is sent to Anthropic.
 
 #### The sample chapter (about 10 seconds)
 

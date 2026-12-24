@@ -97,7 +97,7 @@ Converted: 1 | Failed (Surya unavailable): 0 | Errors: 0
 
 The last line, `Not checked against the pages: …`, says that nobody has compared the text with the page
 images yet. The book works all the same; to have it checked, tell Claude Code "check this book"
-(about 20 pages are sent to Anthropic).
+(what it opens is sent to Anthropic: about 20 pages or more, for a scan possibly the whole book).
 
 The markdown lands in `output/OpenStax_Anatomy-and-Physiology-Ch1_1e_2013/`, with a
 `<!-- page N -->` marker at each PDF page.
@@ -284,7 +284,7 @@ python converter/convert.py --batch-dir books --glossary-pairs
 ```
 
 應該看到 `33p, 5t, 40f, 3 pseudo-table rejected` 和 `Converted: 1`。最後一行「還沒檢查文字和頁面是否相符」是說
-還沒有人拿文字跟頁面圖片對過；書照樣能用，要檢查就對 Claude Code 說「檢查這本書」（大約 20 頁會送到 Anthropic）。markdown 在
+還沒有人拿文字跟頁面圖片對過；書照樣能用，要檢查就對 Claude Code 說「檢查這本書」（它打開的內容會送到 Anthropic：大約 20 頁以上，掃描書可能是整本）。markdown 在
 `output/OpenStax_Anatomy-and-Physiology-Ch1_1e_2013/`，每個 PDF 頁開頭有 `<!-- page N -->`。
 
 ### 3 · 重切成 corpus（不到 1 秒）
