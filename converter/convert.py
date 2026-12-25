@@ -57,6 +57,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from shared.config import BOOKS_DIR, CONFIG_DIR, OUTPUT_DIR, SURYA_VENV_PY, SURYA_ADAPTER, SKIP_FOLDERS, SEP_CLASS
 
 # Out-of-band table-review trigger (T2N_REVIEW_QUEUE=1). Pure-stdlib (os/re), always importable.
+import ocr_pages
 from review_queue import review_queue_enabled, review_reasons, format_review_marker
 
 # Optional Docling table rung (T2N_DOCLING=1). Imported defensively: docling_tables only needs
@@ -2977,6 +2978,46 @@ def order_ocr_blocks(blocks: list, page_w: float) -> list[str]:
     return [b[4] for b in sorted(blocks, key=lambda b: (b[1], b[0]))]
 
 
+def _run_ocr_adapter(images: list, timeout: float, on_line=None) -> tuple[list, int, str]:
+    """One adapter call -> (stdout lines, exit code, stderr). `on_line` sees each line as it
+    arrives, so a finished page survives a crash later in the batch. Raises on timeout."""
+    import tempfile
+    import threading
+    cmd = [str(SURYA_VENV_PY), str(SURYA_ADAPTER)] + images
+    lines, timed_out = [], []
+    # stderr goes to a file: nobody reads it while the loop below waits on stdout, and a full
+    # pipe would block the engine.
+    with tempfile.TemporaryFile() as err:
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=err)
+
+        def stop():
+            timed_out.append(True)
+            proc.kill()
+
+        timer = threading.Timer(timeout, stop)
+        timer.start()
+        try:
+            # Windows subprocess stdout/stderr defaults to the system codepage (e.g. cp950 on a
+            # Traditional Chinese locale), not UTF-8 -- decode with errors="replace" to avoid
+            # crashing on CJK output.
+            for raw in proc.stdout:
+                for line in raw.decode("utf-8", errors="replace").splitlines():
+                    lines.append(line)
+                    if on_line:
+                        on_line(line)
+            returncode = proc.wait()
+        except BaseException:
+            proc.kill()
+            raise
+        finally:
+            timer.cancel()
+            proc.stdout.close()
+        if timed_out:
+            raise subprocess.TimeoutExpired(cmd[:2], timeout)
+        err.seek(0)
+        return lines, returncode, err.read().decode("utf-8", errors="replace")
+
+
 def surya_ocr_pdf(pdf_path: str, out_md_path: str, dpi: int = 300, batch_size: int = 20) -> dict:
     """OCR a PDF via Surya (GPU). Used when fitz extraction fails — CID Identity-H
     without ToUnicode or pure scan. Renders pages → calls adapter in isolated venv →
@@ -2990,81 +3031,114 @@ def surya_ocr_pdf(pdf_path: str, out_md_path: str, dpi: int = 300, batch_size: i
     reason = surya_unavailable_reason()
     if reason:
         raise RuntimeError(f"Surya unavailable: {reason}")
+    guard = ocr_pages.flag("T2N_OCR_PAGE_GUARD")
+    figure_notes = ocr_pages.flag("T2N_OCR_FIGURE_NOTES")
+    batch_size = ocr_pages.batch_pages(batch_size)
     doc = fitz.open(pdf_path)
     total = doc.page_count
     print(f"  [SURYA] OCR {total} pages @ {dpi}dpi ...", flush=True)
+    resume = None
+    if ocr_pages.flag("T2N_OCR_RESUME"):
+        resume = ocr_pages.Resume(Path(out_md_path).parent, pdf_path, total, dpi, SURYA_ADAPTER)
+        if resume.pages:
+            print(f"    continuing: {len(resume.pages)} page(s) already read", flush=True)
 
     tmpdir = tempfile.mkdtemp(prefix="surya_")
-    img_paths = []
     try:
-        page_widths = []  # rendered pixel width per page — the coordinate space the adapter
-                          # reports bboxes in, and what the column split needs to find the gutter
-        for i in range(total):
-            pix = doc[i].get_pixmap(dpi=dpi)
-            p = os.path.join(tmpdir, f"p{i+1:04d}.png")
-            pix.save(p)
-            img_paths.append(p)
-            page_widths.append(float(pix.width))
-        doc.close()
-
         pages_text = ["" for _ in range(total)]
         parse_failures = 0      # stdout lines that were not valid JSON
         unmatched_lines = 0     # lines whose "fixture" did not resolve to a page index
         missing_lines = 0       # input images the adapter never emitted a line for
-        for start in range(0, total, batch_size):
-            batch = img_paths[start:start+batch_size]
+        report = {"pages": total, "guard": [], "unread_figures": []}
+
+        def take(line: str, metas: dict, seen: set) -> None:
+            """One stdout line of the adapter -> pages_text."""
+            nonlocal parse_failures, unmatched_lines
+            if not line.strip():
+                return
+            try:
+                obj = json.loads(line)
+            except Exception:
+                # Counted, not swallowed: a malformed line means a page's text is gone,
+                # and the old silent `continue` is exactly how a book ends up 20 KB.
+                parse_failures += 1
+                return
+            fname = obj.get("fixture", "")
+            try:
+                stem = fname.rsplit(".", 1)[0]  # "p0011"
+                idx = int(stem[1:]) - 1
+            except Exception:
+                unmatched_lines += 1
+                return
+            seen.add(os.path.basename(fname))
+            items = []
+            for b in obj.get("blocks", []):
+                text = (b.get("text") or "").strip()
+                if not text:
+                    continue
+                bbox = b.get("bbox") or [0, 0, 0, 0]
+                try:
+                    x0, y0, x1, y1 = (float(v) for v in bbox[:4])
+                except Exception:
+                    # A block with an unusable bbox cannot be placed; keep its text but
+                    # pin it at the origin, which is where the old `or [0,0,0,0]` default
+                    # put it too.
+                    x0 = y0 = x1 = y1 = 0.0
+                items.append((x0, y0, x1, y1, text))
+            meta = metas.get(os.path.basename(fname))
+            if not (0 <= idx < total) or meta is None:
+                unmatched_lines += 1
+                return
+            page_text = "\n".join(order_ocr_blocks(items, meta["w"]))
+            entry = None
+            if guard:
+                page_text, entry = ocr_pages.guard_page(idx + 1, page_text, meta["ink"])
+                if entry:
+                    report["guard"].append(entry)
+                    print(f"    [guard] page {idx + 1}: {entry['action']} ({entry['reason']})", flush=True)
+            if figure_notes and not (entry and entry["action"] == "withheld"):
+                n = ocr_pages.unread_figures(obj, meta["w"], meta["h"])
+                if n:
+                    report["unread_figures"].append({"page": idx + 1, "figures": n})
+                    page_text = f"{page_text}\n{ocr_pages.figure_note(n)}".lstrip("\n")
+            pages_text[idx] = page_text
+
+        # A page measured without the ink check cannot be guarded: read it again.
+        kept = {n: r for n, r in (resume.pages if resume else {}).items()
+                if not guard or r["meta"].get("ink") is not None}
+        for name, rec in sorted(kept.items()):
+            take(rec["line"], {name: rec["meta"]}, set())
+        todo = [i for i in range(total) if f"p{i+1:04d}.png" not in kept]
+
+        metas = {}
+        for start in range(0, len(todo), batch_size):
+            batch = []
+            for i in todo[start:start+batch_size]:
+                pix = doc[i].get_pixmap(dpi=dpi)
+                p = os.path.join(tmpdir, f"p{i+1:04d}.png")
+                pix.save(p)
+                batch.append(p)
+                # w/h: the coordinate space the adapter reports bboxes in, and what the column
+                # split needs to find the gutter
+                metas[os.path.basename(p)] = {
+                    "w": float(pix.width), "h": float(pix.height),
+                    "ink": ocr_pages.ink_fraction(p) if guard else None}
             seen_in_batch = set()
+            # The name carries the pid: a broker that knows holders by name would let a second
+            # conversion in, and end this one's lease when that one finishes.
             # Per-batch lease: each batch is its own adapter subprocess with no
             # cross-batch state, so releasing between batches lets queued short
             # GPU jobs slip in mid-book.
-            with _gpu_lease_ctx("t2n_surya"):
-                result = subprocess.run(
-                    [str(SURYA_VENV_PY), str(SURYA_ADAPTER)] + batch,
-                    capture_output=True, timeout=1800
-                )
-            if result.returncode != 0:
-                # Windows subprocess stdout/stderr defaults to the system codepage
-                # (e.g. cp950 on a Traditional Chinese locale), not UTF-8 — decode
-                # with errors="replace" to avoid crashing on CJK output.
-                raise RuntimeError(
-                    f"Surya batch failed: {result.stderr.decode('utf-8', errors='replace')[:400]}"
-                )
-            for line in result.stdout.decode("utf-8", errors="replace").splitlines():
-                if not line.strip():
-                    continue
-                try:
-                    obj = json.loads(line)
-                except Exception:
-                    # Counted, not swallowed: a malformed line means a page's text is gone,
-                    # and the old silent `continue` is exactly how a book ends up 20 KB.
-                    parse_failures += 1
-                    continue
-                fname = obj.get("fixture", "")
-                try:
-                    stem = fname.rsplit(".", 1)[0]  # "p0011"
-                    idx = int(stem[1:]) - 1
-                except Exception:
-                    unmatched_lines += 1
-                    continue
-                seen_in_batch.add(os.path.basename(fname))
-                items = []
-                for b in obj.get("blocks", []):
-                    text = (b.get("text") or "").strip()
-                    if not text:
-                        continue
-                    bbox = b.get("bbox") or [0, 0, 0, 0]
-                    try:
-                        x0, y0, x1, y1 = (float(v) for v in bbox[:4])
-                    except Exception:
-                        # A block with an unusable bbox cannot be placed; keep its text but
-                        # pin it at the origin, which is where the old `or [0,0,0,0]` default
-                        # put it too.
-                        x0 = y0 = x1 = y1 = 0.0
-                    items.append((x0, y0, x1, y1, text))
-                if 0 <= idx < total:
-                    pages_text[idx] = "\n".join(order_ocr_blocks(items, page_widths[idx]))
-                else:
-                    unmatched_lines += 1
+            with _gpu_lease_ctx(f"t2n_surya-{os.getpid()}"):
+                lines, returncode, stderr = _run_ocr_adapter(
+                    batch, max(1800, 90 * len(batch)),
+                    on_line=(lambda ln: resume.add(ln, metas)) if resume else None)
+            if returncode != 0:
+                raise RuntimeError(f"Surya batch failed: {stderr[:400]}")
+            for line in lines:
+                take(line, metas, seen_in_batch)
+            for p in batch:
+                os.remove(p)
 
             batch_missing = [os.path.basename(p) for p in batch
                              if os.path.basename(p) not in seen_in_batch]
@@ -3074,8 +3148,9 @@ def surya_ocr_pdf(pdf_path: str, out_md_path: str, dpi: int = 300, batch_size: i
                       f"{', '.join(batch_missing[:5])}"
                       f"{' ...' if len(batch_missing) > 5 else ''}", flush=True)
 
-        empty_pages = sum(1 for t in pages_text if not t.strip())
-        chars_total = sum(len(t.strip()) for t in pages_text)
+        withheld = {e["page"] for e in report["guard"] if e["action"] == "withheld"}
+        empty_pages = sum(1 for i, t in enumerate(pages_text) if not t.strip() or i + 1 in withheld)
+        chars_total = sum(len(t.strip()) for i, t in enumerate(pages_text) if i + 1 not in withheld)
         if parse_failures or unmatched_lines:
             print(f"    [warn] adapter output: {parse_failures} unparseable line(s), "
                   f"{unmatched_lines} line(s) with no matching page", flush=True)
@@ -3094,17 +3169,21 @@ def surya_ocr_pdf(pdf_path: str, out_md_path: str, dpi: int = 300, batch_size: i
             md.append(f"<!-- page {i+1} -->\n{pages_text[i]}\n")
         Path(out_md_path).parent.mkdir(parents=True, exist_ok=True)
         Path(out_md_path).write_text("\n".join(md), encoding="utf-8")
+        if guard or figure_notes:
+            report["guard"].sort(key=lambda e: e["page"])
+            report["unread_figures"].sort(key=lambda e: e["page"])
+            (Path(out_md_path).parent / ocr_pages.REPORT).write_text(
+                json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
+        if resume:
+            resume.done()
         size_kb = round(Path(out_md_path).stat().st_size / 1024, 1)
         return {"pages": total, "tables": 0, "fig_refs": 0, "size_kb": size_kb, "engine": "surya",
                 "empty_pages": empty_pages, "parse_failures": parse_failures,
                 "missing_lines": missing_lines, "unmatched_lines": unmatched_lines,
                 "chars_total": chars_total}
     finally:
-        for p in img_paths:
-            try: os.remove(p)
-            except Exception: pass
-        try: os.rmdir(tmpdir)
-        except Exception: pass
+        doc.close()
+        shutil.rmtree(tmpdir, ignore_errors=True)
 
 
 def batch_sources(root_dir: Path) -> list:

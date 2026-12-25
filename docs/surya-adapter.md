@@ -4,7 +4,7 @@
 runs one subprocess per batch of pages:
 
 ```
-<SURYA_VENV_PY> <SURYA_ADAPTER> p0001.png p0002.png ...      # up to 20 images per call
+<SURYA_VENV_PY> <SURYA_ADAPTER> p0001.png p0002.png ...      # up to 20 images per call (T2N_OCR_BATCH_PAGES)
 ```
 
 That boundary exists because OCR stacks have heavy, mutually hostile dependency trees (GPU
@@ -26,6 +26,9 @@ written against **surya-ocr 0.22.1**.
 | `fixture` | The image filename exactly as passed. The caller parses the page index out of the `pNNNN` stem, so a renamed or reordered fixture silently assigns text to the wrong page. |
 | `blocks[].text` | Plain text. Empty / whitespace-only blocks are dropped by the caller. |
 | `blocks[].bbox` | `[x0, y0, x1, y1]` in **original image pixels**, top-left origin. **Required.** The caller uses it to rebuild reading order (see below). If your engine downscales internally, scale the boxes back before emitting them. |
+
+Optional: `"figures": [[x0, y0, x1, y1], ...]`, the boxes of figures whose inside the engine did not read
+(used by `T2N_OCR_FIGURE_NOTES`, below).
 
 Rules that are not about field shape and matter just as much:
 
@@ -71,6 +74,21 @@ gate sits well clear of them — roughly 6x above the worse observed empty ratio
 the lower observed density. The failure it exists to catch is the opposite shape: a scanned
 book that once produced a 20 KB `full_text.md` where ~1.6 MB was expected (~25 chars/page)
 and reported success.
+
+### Opt-in checks for engines that invent text
+
+A generative engine can write text for a page that has none. PaddleOCR-VL 1.8 returned 3,444 invented characters
+for a blank page of a photographed book whose back side showed through. All flags are off by default:
+
+| Env | What it does |
+|---|---|
+| `T2N_OCR_PAGE_GUARD=1` | Withholds text for a page without ink. Cuts a passage that is repeated 10 or more times in a row (20 in table cells or on separate lines) to one copy, or withholds the page when such passages are at least 30% of it. The page says so, and `_ocr_report.json` next to `full_text.md` keeps the engine's text. |
+| `T2N_OCR_FIGURE_NOTES=1` | Ends a page that has figures with a comment: labels and numbers inside them were not read. Needs an adapter that sends `figures`; `paddleocr_vl_adapter.py` does. |
+| `T2N_OCR_RESUME=1` | Keeps every finished page in `_ocr_resume.jsonl`. After an interruption the same PDF, dpi and adapter continue with the missing pages. |
+| `T2N_OCR_BATCH_PAGES=200` | Pages per adapter call, for an engine that starts slowly. The GPU lease is held for the whole call. |
+
+Measured on scanned books: of 488 pages sampled from 10 books, 4 fell below the ink limit, and all 4 were blank; the
+next lowest had more than 30 times the limit. The guard does not see garbled text that neither repeats nor stands on a blank page.
 
 ## Reference implementation: Surya 0.22.x
 

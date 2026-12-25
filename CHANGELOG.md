@@ -10,6 +10,16 @@ project used loose semantic versioning; from 1.0.0 it follows Semantic Versionin
 what is covered, and why a change to default output is a minor version, is in
 [`docs/versioning.md`](docs/versioning.md).
 
+## [Unreleased]
+
+### Added
+- **Opt-in checks for OCR engines that invent text**: `T2N_OCR_PAGE_GUARD=1` withholds text for a page without ink and
+  cuts passages the engine repeats over and over; `T2N_OCR_FIGURE_NOTES=1` marks pages whose figures hold labels that
+  were not read. A blank page with show-through had come back from PaddleOCR-VL 1.8 as 3,444 invented characters and
+  counted as a good page. See `docs/surya-adapter.md`.
+- **An interrupted OCR run continues where it stopped** with `T2N_OCR_RESUME=1`, and `T2N_OCR_BATCH_PAGES` sets how many
+  pages one engine start reads (default 20).
+
 ## [1.1.0] — 2026-12-25 — One sentence puts a book into the library, a path for people who have never programmed, and figures that are the right figure
 
 **Existing corpora change** only for books with three-column pages (see "Fixed"): re-convert them,
