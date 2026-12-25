@@ -20,6 +20,10 @@ what is covered, and why a change to default output is a minor version, is in
 - **An interrupted OCR run continues where it stopped** with `T2N_OCR_RESUME=1`, and `T2N_OCR_BATCH_PAGES` sets how many
   pages one engine start reads (default 20).
 
+### Fixed
+- **Two OCR conversions at the same time no longer share one GPU lease.** Both used the same lease name, so the second
+  ran beside the first, and whichever finished first ended the other's lease.
+
 ## [1.1.0] — 2026-12-25 — One sentence puts a book into the library, a path for people who have never programmed, and figures that are the right figure
 
 **Existing corpora change** only for books with three-column pages (see "Fixed"): re-convert them,
