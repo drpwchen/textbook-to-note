@@ -63,6 +63,7 @@ jobs:
           python test_clear_stale_chapters.py
           python test_source_pdf_readonly.py
           python test_split_same_page.py
+          python test_symbol_fonts.py
           python test_docling_tables.py
           python test_release_hardening.py
           python test_update_check.py

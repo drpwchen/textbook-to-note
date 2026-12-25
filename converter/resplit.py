@@ -523,6 +523,41 @@ def reconstruct_full_text(src: Path, all_files) -> str:
     return content
 
 
+def carried_page_starts(texts) -> dict:
+    """{name: corrected text} for split files that open with text whose page marker stayed in the
+    file before (converter <= 1.1.x cut pattern-detected chapters below the marker). `texts`:
+    [(name, text)] of one folder in chapter order. The marker is copied; when nothing follows it in
+    the earlier file it is moved. Left alone: text before the first marker of all, a file with its
+    own `Source:` line (its own page sequence), and a file whose next page is not the following one
+    or the same one (not a plain continuation)."""
+    new = dict(texts)
+    last = None  # (page, file holding its marker, marker line number)
+    for name, text in texts:
+        lines = text.split("\n")
+        marks = [(i, int(m.group(1))) for i, m in ((i, sm.PAGE_MARKER_RE.match(l))
+                                                   for i, l in enumerate(lines)) if m]
+        opening = lines[:marks[0][0]] if marks else lines
+        if last is not None and any(l.strip() for l in opening) and not SOURCE_RE.search(text[:3000]) \
+                and (not marks or marks[0][1] in (last[0], last[0] + 1)):
+            page, holder, at = last
+            above = new[holder].split("\n")
+            if any(l.strip() for l in above[at + 1:]):
+                pass  # the page is shared: both files carry its marker
+            else:
+                new[holder] = "\n".join(above[:at])
+            new[name] = f"<!-- page {page} -->\n" + text
+            if not marks:
+                last = (page, name, 0)
+        if marks:
+            last = (marks[-1][1], name, marks[-1][0] + (1 if new[name] != text else 0))
+    return {n: t for n, t in new.items() if t != dict(texts)[n]}
+
+
+def _carried_order(rel: str):
+    m = re.match(r"ch(\d+)([a-z]?)", rel.rsplit("/", 1)[-1])
+    return (int(m.group(1)), m.group(2), rel) if m else (0, "", rel)
+
+
 def resplit_unit(src_unit: Path, out_unit: Path, rel_prefix: str, pdf: Path | None, cfg: dict,
                  book_out: Path, ctx: dict, content: str | None = None):
     """Write the new split of one unit; return (records, sections, info)."""
@@ -809,6 +844,18 @@ def resplit_book(src: Path, out_root: Path, idx: PdfIndex, config: dict, pdf_map
     # 3. carried md files (no full_text): per-chapter PDFs or leftovers
     per_chapter = False
     if carried_md:
+        folders: dict[str, list] = {}
+        for rel in carried_md:
+            if re.match(r"ch\d", rel.rsplit("/", 1)[-1]) and is_split_name(rel.rsplit("/", 1)[-1]):
+                folders.setdefault(rel.rpartition("/")[0], []).append(rel)
+        for rels in folders.values():
+            texts = [(r, (tmp / r).read_text(encoding="utf-8", errors="replace"))
+                     for r in sorted(rels, key=_carried_order)]
+            fixed = carried_page_starts(texts)
+            for r, t in fixed.items():
+                (tmp / r).write_text(t, encoding="utf-8")
+            if fixed:
+                res["notes"].append(f"page marker added at the start of carried files: {len(fixed)}")
         src_heads = {rel: _head(src / rel, 1500) for rel in carried_md}
         with_source = [rel for rel, h in src_heads.items() if SOURCE_RE.search(h)]
         per_chapter = not unit_dirs and len(with_source) >= max(1, len(carried_md) // 2)

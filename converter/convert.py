@@ -58,6 +58,8 @@ from shared.config import BOOKS_DIR, CONFIG_DIR, OUTPUT_DIR, SURYA_VENV_PY, SURY
 
 # Out-of-band table-review trigger (T2N_REVIEW_QUEUE=1). Pure-stdlib (os/re), always importable.
 from review_queue import review_queue_enabled, review_reasons, format_review_marker
+# Characters of publisher symbol fonts (T2N_SYMBOL_FONTS, default ON)
+from symbol_fonts import repair_symbol_fonts, repair_plumber_fonts
 
 # Optional Docling table rung (T2N_DOCLING=1). Imported defensively: docling_tables only needs
 # fitz on this side (the heavy Docling stack lives in its own venv and is reached by subprocess),
@@ -1549,8 +1551,16 @@ def convert_pdf(pdf_path: str, out_path: str, book_label: str, table_worker=None
     single-PDF invocation passes None and gets a private worker (paying the cold start once,
     which is fine for one book)."""
     doc = fitz.open(pdf_path)
+    # Before any page is read, and only in memory: glyphs such as `<` and `−` whose font has no
+    # Unicode table would otherwise arrive as control characters and be cleaned away.
+    symbols = repair_symbol_fonts(doc)
+    if symbols["unknown"]:
+        names = sorted(symbols["unknown"])
+        print(f"    [note] {Path(pdf_path).name}: {len(names)} symbol(s) this tool cannot name may be "
+              f"missing from the text: {', '.join(names[:8])}{' …' if len(names) > 8 else ''}", flush=True)
     total_pages = len(doc)
     plumber = pdfplumber.open(pdf_path)
+    repair_plumber_fonts(plumber, symbols["fonts"])
     plumber_repair_note = None
     if len(plumber.pages) == 0 and total_pages > 0:
         # pdfminer (pdfplumber's parser) is stricter than MuPDF about a damaged page tree / xref,
@@ -2418,6 +2428,19 @@ def _has_text_outside_page_markers(text: str) -> bool:
                if not _PAGE_MARKER_LINE_RE.match(line))
 
 
+def _pattern_chapter_start(lines: list, heading: int) -> tuple:
+    """(first line of the chapter's file, marker line to copy in front of it | None) for a chapter
+    whose heading is lines[heading]. The marker itself is the first line when only blank lines
+    stand between it and the heading; text in front of the book's first marker has no page."""
+    k, text_above = heading - 1, False
+    while k >= 0 and not _PAGE_MARKER_LINE_RE.match(lines[k]):
+        text_above = text_above or bool(lines[k].strip())
+        k -= 1
+    if k < 0:
+        return heading, None
+    return (heading, k) if text_above else (k, None)
+
+
 def split_into_chapters(content: str, out_dir: Path, total_pages: int, pdf_path: str = None):
     """Split full_text.md into chapter files. Tries bookmarks first, then pattern detection."""
     # Strategy 1: Use PDF bookmarks if available
@@ -2439,16 +2462,21 @@ def split_into_chapters(content: str, out_dir: Path, total_pages: int, pdf_path:
     if not chapters:
         return None
 
+    # Each file starts with the marker of the page its heading is on; without it the text up to
+    # the next marker is cited one page too high. (first line, marker line to copy | None)
+    starts = [_pattern_chapter_start(lines, line_start) for _, line_start, _ in chapters]
+
     # Write front matter
-    front_end = chapters[0][1]
+    front_end = starts[0][0]
     front = '\n'.join(lines[:front_end]).strip()
     if front:
         (out_dir / 'ch00_Front_Matter.md').write_text(front, encoding='utf-8')
 
     # Write each chapter
     for idx, (pg, line_start, title) in enumerate(chapters):
-        line_end = chapters[idx + 1][1] if idx + 1 < len(chapters) else len(lines)
-        ch_content = '\n'.join(lines[line_start:line_end])
+        line_start, marker = starts[idx]
+        line_end = starts[idx + 1][0] if idx + 1 < len(chapters) else len(lines)
+        ch_content = '\n'.join(([] if marker is None else [lines[marker]]) + lines[line_start:line_end])
 
         ch_num = idx + 1
         safe_title = re.sub(r'[^a-zA-Z0-9_ ]', '', title)[:50].strip().replace(' ', '_')

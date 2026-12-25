@@ -40,6 +40,7 @@ Behaviour switches — the name, the meaning of `0` / `1`, and the default:
 |---|---|---|
 | `T2N_COLUMN_SORT` | on | column-aware reading order |
 | `T2N_COLUMN_GUTTER_CHECK` | on | off-centre gutter and three-column vetoes of the centre split |
+| `T2N_SYMBOL_FONTS` | on | signs of publisher symbol fonts get their character |
 | `T2N_SPLIT_SAME_PAGE_MERGE` | on | same-page bookmarks make one chapter file |
 | `T2N_SPLIT_AT_HEADING` | on | chapter files start at their heading line |
 | `T2N_SPLIT_DEEP_HEADINGS` | off | deeper outline entries written as headings |

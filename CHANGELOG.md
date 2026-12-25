@@ -10,6 +10,31 @@ project used loose semantic versioning; from 1.0.0 it follows Semantic Versionin
 what is covered, and why a change to default output is a minor version, is in
 [`docs/versioning.md`](docs/versioning.md).
 
+## [Unreleased] — Signs that vanished from the text, and the page a chapter opens on
+
+**Existing corpora change** for two groups of books, neither visible when you read the text. Books whose
+publisher uses symbol fonts: convert them again, re-run `--resplit`, rebuild the search index. Books split
+by heading patterns: re-run `--resplit --force`, rebuild the index.
+
+### Fixed
+- **`<`, `>`, `≤`, `≥`, `±`, `−`, `×` and `=` no longer disappear from born-digital books.** Some publisher
+  fonts name their glyphs privately and carry no Unicode table; the sign arrived as a control character and
+  was cleaned away, so "PaCO2 < 25 mmHg" was filed as "PaCO2 25 mmHg" and "−2" as "2". The same fonts turned
+  `=` into `¼`, `+` into `þ` and the prime of 5′ into the digit 0, and put `(cid:2)` into tables. The
+  converter now completes the table in memory before it reads a page (`converter/symbol_fonts.py`); the PDF
+  is not written. Default on, `T2N_SYMBOL_FONTS=0` restores the old output. On the author's library of about
+  360 books and guidelines, 86 had such signs, about 38,900 of them on 5,339 pages.
+- **The opening page of a chapter is cited correctly in books without a usable outline.** A split by heading
+  pattern left the `<!-- page N -->` marker in the previous file, so the text up to the next marker was
+  counted as page N+1, and a chapter shorter than a page had no page at all. Every file now starts with the
+  marker of its page. `--resplit` adds it to old split files that it carries over.
+
+### Known limitations
+- Only glyph names whose drawn shape was checked are translated. For any other private name the conversion
+  prints one line with the name, and the text stays as before.
+- Symbol fonts with two-byte codes and no Unicode table (met in a handful of books, mostly in figure labels) are not repaired.
+- The Docling rung (`T2N_DOCLING=1`) reads the PDF itself and still misses these signs.
+
 ## [1.1.0] — 2026-12-25 — One sentence puts a book into the library, a path for people who have never programmed, and figures that are the right figure
 
 **Existing corpora change** only for books with three-column pages (see "Fixed"): re-convert them,
