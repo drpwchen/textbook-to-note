@@ -16,6 +16,14 @@ what is covered, and why a change to default output is a minor version, is in
 publisher uses symbol fonts: convert them again, re-run `--resplit`, rebuild the search index. Books split
 by heading patterns: re-run `--resplit --force`, rebuild the index.
 
+### Added
+- **Opt-in checks for OCR engines that invent text**: `T2N_OCR_PAGE_GUARD=1` withholds text for a page without ink and
+  cuts passages the engine repeats over and over; `T2N_OCR_FIGURE_NOTES=1` marks pages whose figures hold labels that
+  were not read. A blank page with show-through had come back from PaddleOCR-VL 1.8 as 3,444 invented characters and
+  counted as a good page. See `docs/surya-adapter.md`.
+- **An interrupted OCR run continues where it stopped** with `T2N_OCR_RESUME=1`, and `T2N_OCR_BATCH_PAGES` sets how many
+  pages one engine start reads (default 20).
+
 ### Fixed
 - **`<`, `>`, `≤`, `≥`, `±`, `−`, `×` and `=` no longer disappear from born-digital books.** Some publisher
   fonts name their glyphs privately and carry no Unicode table; the sign arrived as a control character and
@@ -28,6 +36,11 @@ by heading patterns: re-run `--resplit --force`, rebuild the index.
   pattern left the `<!-- page N -->` marker in the previous file, so the text up to the next marker was
   counted as page N+1, and a chapter shorter than a page had no page at all. Every file now starts with the
   marker of its page. `--resplit` adds it to old split files that it carries over.
+- **Two OCR conversions at the same time no longer share one GPU lease.** Both used the same lease name, so the second
+  ran beside the first, and whichever finished first ended the other's lease.
+- **A scan placed on an enormous page can be read by OCR.** A page of about 100 inches became an image of 670 million
+  pixels, which no adapter could open, and the whole book failed. Pages above 179 million pixels are now rendered with
+  5,000 pixels on the long edge; all others as before.
 
 ### Known limitations
 - Only glyph names whose drawn shape was checked are translated. For any other private name the conversion

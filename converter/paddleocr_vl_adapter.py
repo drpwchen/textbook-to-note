@@ -13,7 +13,8 @@ and produced no repeated-garbage pages (Surya: 7 of 20).
 
 **Page-level output.** The whole page is one block (bbox = the full image), in PaddleOCR-VL's
 own reading order, so the caller's column split has nothing to reorder: the engine's order is
-kept. HTML tables become pipe-separated lines; `<img>` markers (figures) are dropped.
+kept. HTML tables become pipe-separated lines; `<img>` markers (figures) are dropped, and their
+boxes are sent as `figures`: the engine does not read labels inside a figure.
 
 **Serving.** Without `PADDLEOCR_VL_SERVER_URL` the VLM runs in-process (paddle backend,
 ~1.3 pages/min, 8 GB VRAM). With it, the VLM is served by vLLM and this adapter only runs the
@@ -115,8 +116,25 @@ def clean_markdown(raw: str) -> str:
     return out.strip()
 
 
-def _emit(fixture: str, blocks: list[dict]) -> None:
-    sys.stdout.write(json.dumps({"fixture": fixture, "blocks": blocks}, ensure_ascii=False) + "\n")
+def _emit(fixture: str, blocks: list[dict], figures: list) -> None:
+    obj = {"fixture": fixture, "blocks": blocks}
+    if figures:
+        obj["figures"] = figures
+    sys.stdout.write(json.dumps(obj, ensure_ascii=False) + "\n")
+
+
+# Layout classes the engine crops out as pictures without reading what is inside them.
+_FIGURE_LABELS = {"image", "chart", "header_image", "footer_image"}
+
+
+def _figures(res) -> list:
+    """[x0, y0, x1, y1] of every figure on the page. The text is what counts: a result without a
+    usable block list means no figure notes, not a failed page."""
+    try:
+        return [[float(v) for v in b.bbox[:4]] for b in res["parsing_res_list"]
+                if b.label in _FIGURE_LABELS]
+    except (KeyError, TypeError, AttributeError, ValueError):
+        return []
 
 
 def _page_markdown(res) -> str:
@@ -155,7 +173,7 @@ def main(argv: list[str]) -> int:
                   f"for 1 image — refusing to guess the alignment", file=sys.stderr)
             return 1
         text = clean_markdown(_page_markdown(results[0]))
-        _emit(name, [{"text": text, "bbox": [0, 0, w, h]}] if text else [])
+        _emit(name, [{"text": text, "bbox": [0, 0, w, h]}] if text else [], _figures(results[0]))
         sys.stdout.flush()
     return 0
 
