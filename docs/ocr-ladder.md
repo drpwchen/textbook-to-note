@@ -108,7 +108,7 @@ a per-document escape hatch.
 
 `fitz` (or any text-layer extractor) returns whatever the PDF stores. That can be text that has nothing to do
 with the page: old OCR that misread everything, a font whose character table is wrong, a layer shifted by one
-page. Twelve of fifteen such test books passed every automatic check of 1.1.0. So:
+page. Twelve of fifteen such test books passed every automatic check of the converter. So:
 
 - `--batch-dir` makes two cheap checks to choose the first route, for the whole book: fewer than 100
   characters on the first 5 pages together (`SCAN`), and less than half ordinary characters on 5 sampled pages

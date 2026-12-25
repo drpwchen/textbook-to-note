@@ -10,10 +10,12 @@ project used loose semantic versioning; from 1.0.0 it follows Semantic Versionin
 what is covered, and why a change to default output is a minor version, is in
 [`docs/versioning.md`](docs/versioning.md).
 
-## [Unreleased] — One sentence puts a book into the library, and broken text is found by looking
+## [1.1.0] — 2026-12-25 — One sentence puts a book into the library, a path for people who have never programmed, and figures that are the right figure
 
-**Existing corpora do not change.** Conversion writes the same files as before, and books already in a
-library are not checked again.
+**Existing corpora change** only for books with three-column pages (see "Fixed"): re-convert them,
+re-run `--resplit`, rebuild the search index. Books already in a library are not checked again by themselves.
+Figures already extracted into notes are not touched; those taken from pages with a single picture are worth
+a look, see the first fix.
 
 ### Added
 - **"把這本書轉成你能讀的，收進書庫"** ("make this book readable for you and put it into the library") does the
@@ -28,21 +30,37 @@ library are not checked again.
   judges nothing and stops no book. The 20 pages are one random page from each twelfth of the book and the 8
   least like the rest of it. Fifteen books with broken or missing text layers were made from the sample; twelve
   of them used to be filed as `OK`.
-- **OCR without a graphics card**: `converter/rapidocr_adapter.py`, opt-in through the existing adapter
-  contract. 4–6 seconds a page on a 12-thread desktop, against about 100 for Surya on the processor. It reads lines of
-  text, no tables. See `docs/surya-adapter.md`.
+  When another program has one of its files or folders open, it tries again for about 3 seconds. A folder that
+  stays in use is left alone; a file that `pages` has to replace is named in one line, with exit code 2.
+- **README: from nothing to your first note**, in Chinese and English, for people who have never
+  used a terminal: what is downloaded, how long it takes, what leaves your computer, Windows and
+  Mac commands that need no activation (PowerShell blocks `Activate.ps1` by default), texts to
+  paste into Claude Code, and what to do when stuck. The path uses the one sentence above; the
+  commands are kept as a fallback.
 - **Both READMEs start with "which of these are you?"**: a paid Claude plan and a computer; a phone, a free
   account or a computer that allows no installation; another AI subscription; at home in a terminal. For those
   who cannot install the tool there is a route through Gemini Notebook with a text to paste, and what it does
   not give: printed page numbers and a check of the PDF's text.
 - **What to do when `claude` is not found** after its installation, step by step in both READMEs. The Windows
   lines were run on Windows with an empty user profile; the Mac lines come from the official documentation.
+- **OCR without a graphics card**: `converter/rapidocr_adapter.py`, opt-in through the existing adapter
+  contract. 4–6 seconds a page on a 12-thread desktop, against about 100 for Surya on the processor. It reads lines of
+  text, no tables. See `docs/surya-adapter.md`.
+- **`--glossary-pairs`** for `convert.py`, the command-line form of `T2N_RUNIN_PAIRS=1`: keeps each
+  glossary term next to its definition when the PDF stores all terms first. Off by default.
+- A book of 200 pages or more announces its page count and roughly how long it will take, and a
+  batch ends by saying where the converted files are.
+- **A PaddleOCR-VL 1.8 OCR adapter** (`converter/paddleocr_vl_adapter.py`), opt-in through the
+  existing adapter contract: point `SURYA_ADAPTER` / `SURYA_VENV_PY` at it. Default behaviour,
+  routing and `--force-surya` are unchanged. On a 20-page Traditional-Chinese scan set it left
+  0.09% of characters unread (Surya 0.17: 1.74%) with no repeated-garbage pages. With its VLM
+  served by vLLM (`PADDLEOCR_VL_SERVER_URL`, WSL2/Linux) the same 28 pages ran at 20 pages/min
+  (steady state ~26) instead of 1.3, with the same accuracy scores. See `docs/surya-adapter.md`.
 
 ### Changed
 - `--batch-dir`, a single-file conversion, `--resplit` and `post_convert.py` end with one line naming the books
-  whose text nobody has compared with the pages. Exit codes are unchanged.
+  whose text nobody has compared with the pages. The line does not change the exit code.
 - The message for a scan names three ways out instead of one.
-- The beginner path of both READMEs uses the sentence; the commands are kept as a fallback.
 - **What leaves your computer:** every page image and all text that Claude opens while it checks a book is
   sent to Anthropic. That is about 20 pages to start with and more when it finds bad ones; for a scan or a book
   whose text has to be recognised again it can be the whole book. In three trial runs with a 33-page chapter it was
@@ -55,43 +73,6 @@ library are not checked again.
   sent.
 - The "Cost" section of both READMEs no longer says that writing notes is the only step that costs money: the
   check of a book and answering questions use the plan too.
-
-### Fixed
-- `page_check.py` no longer ends in a traceback (`WinError 32`) when another program has one of its files or
-  folders open. It tries again for about 3 seconds. A folder that stays in use is left alone; a file that
-  `pages` has to replace is named in one line, with exit code 2.
-
-### Removed
-- Descriptions of checks the program never had: per-page scores for garble, density and font risk that
-  send single pages to OCR (both READMEs, `docs/ocr-ladder.md`), and the "Quality verification" list of the
-  skill.
-
-### Known limitations
-- It is a sample. In 49 real books with one damaged page each, the 8 odd pages caught number codes in all 49 and an
-  emptied page in 36, but a page with its neighbour's text in 4 and light misreadings in 3.
-- RapidOCR was measured on 12 clean rendered pages, not on real scans.
-
-## [1.1.0] — 2026-12-24 — A path for people who have never programmed, and figures that are the right figure
-
-**Existing corpora change** only for books with three-column pages (see below): re-convert them,
-re-run `--resplit`, rebuild the search index. Figures already extracted into notes are not touched;
-those taken from pages with a single picture are worth a look, see the first fix.
-
-### Added
-- **README: from nothing to your first note**, in Chinese and English, for people who have never
-  used a terminal: what is downloaded, how long it takes, what leaves your computer, Windows and
-  Mac commands that need no activation (PowerShell blocks `Activate.ps1` by default), a text to
-  paste into Claude Code, and what to do when stuck.
-- **`--glossary-pairs`** for `convert.py`, the command-line form of `T2N_RUNIN_PAIRS=1`: keeps each
-  glossary term next to its definition when the PDF stores all terms first. Off by default.
-- A book of 200 pages or more announces its page count and roughly how long it will take, and a
-  batch ends by saying where the converted files are.
-- **A PaddleOCR-VL 1.8 OCR adapter** (`converter/paddleocr_vl_adapter.py`), opt-in through the
-  existing adapter contract: point `SURYA_ADAPTER` / `SURYA_VENV_PY` at it. Default behaviour,
-  routing and `--force-surya` are unchanged. On a 20-page Traditional-Chinese scan set it left
-  0.09% of characters unread (Surya 0.17: 1.74%) with no repeated-garbage pages. With its VLM
-  served by vLLM (`PADDLEOCR_VL_SERVER_URL`, WSL2/Linux) the same 28 pages ran at 20 pages/min
-  (steady state ~26) instead of 1.3, with the same accuracy scores. See `docs/surya-adapter.md`.
 
 ### Fixed
 - **`figure_remap.py extract` returned a paragraph, or a slice of the figure, as `pass` / `exact`.**
@@ -160,6 +141,11 @@ those taken from pages with a single picture are worth a look, see the first fix
   pages in those two books) because it only measured two-column gutters. It now measures three
   columns as well, so `--batch-dir` triage may mark more already-converted books `REVIEW`.
 
+### Removed
+- Descriptions of checks the program never had: per-page scores for garble, density and font risk that
+  send single pages to OCR (both READMEs, `docs/ocr-ladder.md`), and the "Quality verification" list of the
+  skill.
+
 ### Known limitations
 Look at a figure crop before using it.
 - **Body text returned as a figure:** on a page without a picture, a sentence that begins with
@@ -174,6 +160,15 @@ Look at a figure crop before using it.
   size of one strip.
 - **Vector figures** are not detected. An unrelated picture can still be returned for one when no
   paragraph lies between it and the caption, or from a neighbouring page.
+- **The check of a book is a sample.** In 49 real books with one damaged page each, the 8 odd pages caught
+  number codes in all 49 and an emptied page in 36, but a page with its neighbour's text in 4 and light
+  misreadings in 3.
+- RapidOCR was measured on 12 clean rendered pages, not on real scans.
+- **Installation has not been walked through by a person on a new computer.** CI runs the README's install and
+  convert commands on GitHub's Windows, Apple-silicon Mac and Intel Mac machines. On Windows the commands,
+  including the installation of Claude Code, also ran in an empty user profile on a computer that already had
+  Python. Not tried: the Python installer, logging in to Claude Code, a personal Mac of either kind. For Windows
+  on ARM only the package index was checked.
 - **Cut-off PDF with OCR set up:** a scan, a file with a broken text layer, or any file under
   `--force-surya` goes to OCR without the missing-page check, so lost pages can come out blank while
   the run reports success. Download such a file again if pages are missing.
