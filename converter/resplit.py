@@ -523,34 +523,55 @@ def reconstruct_full_text(src: Path, all_files) -> str:
     return content
 
 
+PAGE_TEXT_MAX = 10000  # characters; a dense two-column textbook page holds about 7,000
+
+
 def carried_page_starts(texts) -> dict:
     """{name: corrected text} for split files that open with text whose page marker stayed in the
     file before (converter <= 1.1.x cut pattern-detected chapters below the marker). `texts`:
     [(name, text)] of one folder in chapter order. The marker is copied; when nothing follows it in
-    the earlier file it is moved. Left alone: text before the first marker of all, a file with its
-    own `Source:` line (its own page sequence), and a file whose next page is not the following one
-    or the same one (not a plain continuation)."""
-    new = dict(texts)
-    last = None  # (page, file holding its marker, marker line number)
+    the earlier file it is moved.
+
+    Marker-less files between the marker of page N and the next one (N or N+1) or the end get page N
+    only when all the text in between fits on one page. Left alone: text before the first marker of
+    all, a file with its own `Source:` line (its own page sequence), and marker-less files left
+    over from another conversion."""
+    old, new = dict(texts), dict(texts)
+    last = None  # (page, name of the file holding its marker)
+    run = []     # files since `last` that carry no marker
+    size = 0     # characters since `last`
+
+    def give_page(files, extra=0):
+        if last is None or (run and size + extra > PAGE_TEXT_MAX):
+            return
+        page, holder = last
+        for n in files:
+            above = new[holder].split("\n")
+            at = max(i for i, l in enumerate(above) if sm.PAGE_MARKER_RE.match(l))
+            if not any(l.strip() for l in above[at + 1:]):
+                new[holder] = "\n".join(above[:at])  # nothing of the page stays there
+            new[n] = f"<!-- page {page} -->\n" + old[n]
+            holder = n
+
     for name, text in texts:
+        if not text.strip():
+            continue
         lines = text.split("\n")
         marks = [(i, int(m.group(1))) for i, m in ((i, sm.PAGE_MARKER_RE.match(l))
                                                    for i, l in enumerate(lines)) if m]
-        opening = lines[:marks[0][0]] if marks else lines
-        if last is not None and any(l.strip() for l in opening) and not SOURCE_RE.search(text[:3000]) \
-                and (not marks or marks[0][1] in (last[0], last[0] + 1)):
-            page, holder, at = last
-            above = new[holder].split("\n")
-            if any(l.strip() for l in above[at + 1:]):
-                pass  # the page is shared: both files carry its marker
-            else:
-                new[holder] = "\n".join(above[:at])
-            new[name] = f"<!-- page {page} -->\n" + text
-            if not marks:
-                last = (page, name, 0)
-        if marks:
-            last = (marks[-1][1], name, marks[-1][0] + (1 if new[name] != text else 0))
-    return {n: t for n, t in new.items() if t != dict(texts)[n]}
+        own = bool(SOURCE_RE.search(text[:3000]))
+        if not marks and not own:
+            run.append(name)
+            size += len(text)
+            continue
+        if marks and not own and last is not None and marks[0][1] in (last[0], last[0] + 1):
+            opening = "\n".join(lines[:marks[0][0]])
+            give_page(run + ([name] if opening.strip() else []), len(opening))
+        last = (marks[-1][1], name) if marks else None
+        run = []
+        size = sum(len(l) + 1 for l in lines[marks[-1][0] + 1:]) if marks else 0
+    give_page(run)
+    return {n: t for n, t in new.items() if t != old[n]}
 
 
 def _carried_order(rel: str):

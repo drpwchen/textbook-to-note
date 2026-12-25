@@ -87,6 +87,13 @@ does, the marker line moves to the new file.
 - **WHEN** it is resplit
 - **THEN** the carried `ch02` file begins with `<!-- page 9 -->`
 
+#### Scenario: Carried files without any marker
+- **GIVEN** a carried file without a marker between the last `<!-- page 9 -->` and the end or the next
+  marker (page 9 or 10)
+- **WHEN** the book is resplit
+- **THEN** the file gets `<!-- page 9 -->` if all the text from that marker to the next is at most 10,000
+  characters, and no marker if it is longer (files left over from another conversion)
+
 #### Scenario: No page numbers at all
 - **GIVEN** a book without any page marker (an epub), or text in front of the first marker of the book
 - **WHEN** it is split or carried over

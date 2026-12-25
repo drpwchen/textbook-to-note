@@ -247,6 +247,21 @@ b, man = resplit({"ch01_A.md": "no pages here", "ch02_B.md": "nor here"})
 check("carried book without markers: none added",
       not any("<!-- page" in p.read_text(encoding="utf-8") for p in b.glob("ch*.md")))
 
+# --- old split files whose page cannot be known -------------------------------------------------
+import resplit as _rs  # noqa: E402
+_long = "text without any page marker. " * 700  # 21,000 characters: more than one page holds
+_t = [("ch01_a.md", "<!-- page 1 -->\nA\n\n<!-- page 9 -->\nend of a"),
+      ("ch02_b.md", "# B\n" + _long), ("ch03_c.md", "# C\nopening of c\n\n<!-- page 10 -->\nmore")]
+check("carried: a marker-less file longer than a page gets no page", not _rs.carried_page_starts(_t))
+_t[1] = ("ch02_b.md", "# B\nshort chapter")
+_n = _rs.carried_page_starts(_t)
+check("carried: a short marker-less file between page 9 and page 10 is on page 9",
+      _n.get("ch02_b.md", "").startswith("<!-- page 9 -->") and _n.get("ch03_c.md", "").startswith("<!-- page 9 -->"))
+_n = _rs.carried_page_starts([_t[0], ("ch02_b.md", "# B\n" + _long + "\n\n<!-- page 10 -->\nmore")])
+check("carried: a long opening (a big table) right before page 10 is on page 9", _n.get("ch02_b.md", "").startswith("<!-- page 9 -->"))
+_n = _rs.carried_page_starts([_t[0], ("ch02_b.md", "# B\nshort"), ("ch03_c.md", "# C\n" + _long)])
+check("carried: marker-less files at the end that do not fit on the last page get none", not _n, str(_n)[:80])
+
 failed = [r for r in results if not r[1]]
 for name, ok, detail in results:
     print(f"[{'PASS' if ok else 'FAIL'}] {name}" + ("" if ok else f"\n       {str(detail)[:400]}"))
