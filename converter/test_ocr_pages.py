@@ -186,6 +186,19 @@ check("default: 20 pages per call", [x.count("png") for x in a["calls"]] == [20,
 check("T2N_OCR_BATCH_PAGES=100: one call, same book", len(b["calls"]) == 1 and a["md"] == b["md"])
 check("a value that is no number means the default", len(c["calls"]) == 3)
 
+# ── 5. enormous pages ───────────────────────────────────────────────────────
+d = fitz.open()
+for size in ((612, 792), (7000, 5500)):
+    q = d.new_page(width=size[0], height=size[1])
+    q.insert_text((size[0] / 8, size[1] / 2), "printed words", fontsize=size[1] / 20)
+d.save(tmp / "huge.pdf")
+a, z = op.render(d[0], 300), op.render(d[1], 300)
+check("ordinary page: same image as before", a.samples == d[0].get_pixmap(dpi=300).samples)
+check("7,000 points wide: 5,000 pixels", (z.width, z.height) in {(5000, 3929), (5000, 3928)}, f"{z.width}x{z.height}")
+d.close()
+r = run(tmp / "huge.pdf", {}, "huge", T2N_OCR_PAGE_GUARD="1")
+check("the book with the huge page converts", r["md"].count("<!-- page ") == 2, r["md"][:200])
+
 # ── the GPU lease ───────────────────────────────────────────────────────────
 names = []
 real_ctx = cv._gpu_lease_ctx

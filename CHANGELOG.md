@@ -23,6 +23,9 @@ what is covered, and why a change to default output is a minor version, is in
 ### Fixed
 - **Two OCR conversions at the same time no longer share one GPU lease.** Both used the same lease name, so the second
   ran beside the first, and whichever finished first ended the other's lease.
+- **A scan placed on an enormous page can be read by OCR.** A page of about 100 inches became an image of 670 million
+  pixels, which no adapter could open, and the whole book failed. Pages above 179 million pixels are now rendered with
+  5,000 pixels on the long edge; all others as before.
 
 ## [1.1.0] — 2026-12-25 — One sentence puts a book into the library, a path for people who have never programmed, and figures that are the right figure
 

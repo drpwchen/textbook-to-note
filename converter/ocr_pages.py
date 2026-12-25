@@ -24,6 +24,8 @@ RESUME = "_ocr_resume.jsonl"
 # 0.0000 ink, show-through included; the faintest printed page has 0.0053.
 INK_DELTA = 0.4
 INK_MIN = 0.0002
+MAX_PIXELS = 178_956_970    # Pillow raises DecompressionBombError above this
+OVERSIZE_LONG_EDGE = 5000   # 300 dpi on a page of 16.7 inches
 INK_LONG_EDGE = 1170        # about 100 dpi for A4
 INK_MARGIN = 0.05           # scanner edges and shadows are not print
 
@@ -47,6 +49,16 @@ def batch_pages(default: int) -> int:
     except ValueError:
         return default
     return n if n > 0 else default
+
+
+def render(page, dpi: int):
+    """The page as a pixmap at `dpi`; one that Pillow would refuse to open (a scan placed on a page of 100 inches)
+    with OVERSIZE_LONG_EDGE pixels on the long edge."""
+    w, h = page.rect.width, page.rect.height
+    if w * h * (dpi / 72) ** 2 <= MAX_PIXELS:
+        return page.get_pixmap(dpi=dpi)
+    z = OVERSIZE_LONG_EDGE / max(w, h)
+    return page.get_pixmap(matrix=type(page.transformation_matrix)(z, z))
 
 
 def ink_fraction(image_path: str) -> float:

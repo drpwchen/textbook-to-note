@@ -80,5 +80,19 @@ gets. The GPU lease is held per call. The time limit of a call is 1,800 seconds 
 - **GIVEN** a 45-page PDF and `T2N_OCR_BATCH_PAGES=100`
 - **THEN** the adapter is started once, and the output equals the default's
 
-#### Negative constraints (all four)
+### Requirement: A page with an enormous paper size is still read
+
+A page that would be larger than 178,956,970 pixels at the chosen dpi SHALL be rendered with a long edge of 5,000 pixels
+instead. Every shipped adapter opens images with Pillow, which refuses anything larger, so such a book always failed.
+This needs no flag.
+
+#### Scenario: a scan placed on a huge page
+- **GIVEN** a PDF whose pages measure 7,000 x 5,500 points
+- **THEN** the adapter gets images of 5,000 pixels on the long edge, and the book converts
+
+#### Scenario: ordinary pages (failure case)
+- **GIVEN** a page of 178,956,970 pixels or fewer at the chosen dpi
+- **THEN** its image is the same as before
+
+#### Negative constraints (the four flags)
 - MUST NOT change routing, `--force-surya`, or the output when no flag is set.

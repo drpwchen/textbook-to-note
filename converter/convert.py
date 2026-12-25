@@ -3114,7 +3114,7 @@ def surya_ocr_pdf(pdf_path: str, out_md_path: str, dpi: int = 300, batch_size: i
         for start in range(0, len(todo), batch_size):
             batch = []
             for i in todo[start:start+batch_size]:
-                pix = doc[i].get_pixmap(dpi=dpi)
+                pix = ocr_pages.render(doc[i], dpi)
                 p = os.path.join(tmpdir, f"p{i+1:04d}.png")
                 pix.save(p)
                 batch.append(p)
