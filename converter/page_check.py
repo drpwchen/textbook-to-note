@@ -460,8 +460,11 @@ def hand_out(book: Book, doc, rec: dict, kind: str, pages: list[int], size: int,
 
 def quote(n: int) -> str:
     def share(per_100, pages):
-        return ", ".join(f"{name} {per_100[0] * pages / 100 / by:.1f}-{per_100[1] * pages / 100 / by:.1f}%"
-                         for name, by in (("Pro", 1), ("Max", 5), ("Ultra", 10)))
+        plans = []
+        for name, by in (("Pro", 1), ("Max", 5), ("Ultra", 10)):
+            low, high = (x * pages / 100 / by for x in per_100)
+            plans.append(f"{name} {low:.1f}-{high:.1f}%" if low >= 0.05 else f"{name} up to {max(high, 0.1):.1f}%")
+        return ", ".join(plans)
     third = math.ceil(n * 0.3)
     return (f"cost for {n} pages, at the API list prices of December 2026:\n"
             f"  a cheap model (Claude Haiku) looks at every page: about US${n * US_LOOK:.2f}\n"

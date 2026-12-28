@@ -15,7 +15,7 @@
 - [x] `converter/test_page_look.py`: a test per scenario that needs no model; `converter/test_page_check.py` still passes
 - [x] Exam pages with the shipped instruction and folder sizes: table in `proposal.md`; typing out 391 of 393
 - [x] False alarms of the patient check on real textbooks: 32 of 8,899 pages
-- [ ] A look inside Claude Code with real agents (measured through the API so far)
+- [x] A look inside Claude Code with a real agent: 5 pages of the bundled sample with 3 planted errors, all 3 found (Haiku, 61,000 tokens, 29 s). Scores were measured through the API
 
 ## Ship
 - [x] `CHANGELOG.md` entry under [Unreleased]
