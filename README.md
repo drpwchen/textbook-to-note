@@ -405,7 +405,7 @@ The converter is free and runs locally; it spends no LLM tokens. What costs mone
 ## Limitations
 
 - Figure extraction (stage 5) is still experimental and does not handle every book; it refuses rather than guesses when its QC gate fails.
-- Comparing every page finds most errors, not all: in a test on real pages, 38 of 42 wrong pages and 75 of 81 lost or turned signs and directions. About one sound page in five is called wrong and redone for nothing. Labels inside figures and flowcharts are not read by any route.
+- Comparing every page finds most errors, not all: in a test on real pages, 38 of 42 wrong pages and 75 of 81 lost or turned signs and directions. About one sound page in four is called wrong and redone for nothing. Labels inside figures and flowcharts are not read by any route.
 - The check for patient data is for slides, handouts, own scans and files from a hospital, not for published books. It looks for chart and ID numbers, birth dates, name fields and phone numbers in the text. It misses handwriting, faces and stories, and is no clearance.
 - Automatic OCR routing is per book, not per page; single pages are repaired afterwards.
 - The QC gate sees table structure, not a value placed on the wrong row. High-risk tables are flagged for review (opt-in), not fixed automatically; verify dosages and thresholds against the PDF.

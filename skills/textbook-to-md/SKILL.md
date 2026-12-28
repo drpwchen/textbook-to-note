@@ -78,7 +78,7 @@ way to take, permission to install an OCR engine, and the cost of sending pages.
    Then `look <book>` once more: it hands out the redone pages only.
    - `look at page N yourself`: the new text is much shorter than the old, or stands on a page without print. Compare it with the image.
    - Pages wrong a second time are listed as in doubt. Try another tool, or compare them yourself and store the result: `page_check.py settle <book> --pages LIST --as
-     good`, or `--as doubt` when it stays open. About one sound page in five is called wrong; `good` is a normal answer.
+     good`, or `--as doubt` when it stays open. About one sound page in four is called wrong; `good` is a normal answer.
    - A page that no tool can read: `page_check.py give-up <book> --pages LIST` empties it and says so in the text, so that no search finds garbage. If that would be
      the whole book, do not put it into the library.
    - **A good page** has all running text, in reading order, no number differs, and at most 1 word (Chinese: 1 character) in 100 is wrong. Pictures, their inner
