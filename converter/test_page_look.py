@@ -158,7 +158,7 @@ def test_blank_and_scan(root):
           code == 0 and b"BLANK PAGE" not in (book / "full_text.md").read_bytes() and "yourself" not in log, log)
 
 
-PATIENT = {2: "病歷號碼：００１２３４５６７", 3: "身分證A123456789", 4: "Patient Name: Test Person", 6: "手機：0912-345-678",
+PATIENT = {2: "病歷號碼：００１２３４５６７", 3: "身分證A123456789", 4: "Patient Name: Test Person", 6: "０９１２－３４５－６７８",
            7: "出生年月日 1950/01/01"}
 
 
@@ -172,7 +172,7 @@ def test_patient(root):
     check("patient check: each page with its kind, exit 1", code == 1 and {int(k): v.strip() for k, v in kinds.items()} == {
         2: "chart number", 3: "ID number", 4: "name field", 6: "phone number", 7: "date of birth"}, (code, log))
     check("patient check: prints none of the text it found",
-          not any(x in log for x in ("1234567", "A1234", "Test Person", "0912", "1950")), log)
+          not any(x in log for x in ("1234567", "１２３４", "A1234", "Test Person", "0912", "０９１２", "1950")), log)
     check("patient check: says that it misses some", "always misses" in log and "一定會漏" in log)
     html = out / "_patient_check" / "ward" / "look_yourself.html"
     check("patient check: a page of thumbnails for the user, a complete document",
@@ -232,6 +232,10 @@ with tempfile.TemporaryDirectory() as tmp:
         jobs = [ex.submit(f, root) for f in (test_look, test_blank_and_scan, test_patient, test_pc)]
     for j in jobs:
         j.result()
+
+skill = (REPO / "skills" / "textbook-to-md" / "SKILL.md").read_text(encoding="utf-8")
+for word in ("page_check.py look", "page_check.py retype", "page_check.py settle", "patient_check.py", "pc_check.py"):
+    check(f"the skill names `{word}`", word in skill)
 
 fails = [r for r in results if not r[1]]
 for name, ok, detail in results:
