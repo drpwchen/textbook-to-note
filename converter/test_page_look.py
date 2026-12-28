@@ -158,6 +158,51 @@ def test_blank_and_scan(root):
           code == 0 and b"BLANK PAGE" not in (book / "full_text.md").read_bytes() and "yourself" not in log, log)
 
 
+def test_white_paper_and_late_hold(root):
+    def edit(doc):
+        for n in (3, 6):                                       # a scanner's picture of white paper
+            rect = doc[n - 1].rect
+            doc.delete_page(n - 1)
+            pix = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 850, 1100))
+            pix.clear_with(250)
+            doc.new_page(pno=n - 1, width=rect.width, height=rect.height).insert_image(rect, stream=pix.tobytes("jpeg"))
+        doc.new_page(pno=11, width=10000, height=10000).insert_text((100, 400), "Large sheet", fontsize=300)   # 139 inches
+    out, book, work = make_book(root, "white", edit)
+    pc = lambda *a: run("page_check.py", out, *a)
+    code, log = pc("look", "white", "--user-agreed", "--no-patient-data")
+    sent = {int(f.stem[5:]) for f in work.glob("look_*/page_*.txt")}
+    check("the scan of white paper counts as good: not sent, not to be redone", code == 1 and not sent & {3, 6} and "to redo" not in log, (sent, log))
+    code, log = pc("look", "white", "--hold", "4")
+    prompts = [(d / "PROMPT.md").read_text(encoding="utf-8") for d in sorted(work.glob("look_*"))]
+    check("a held page is gone from the list in PROMPT.md, too", "holds 4 pages: 1, 2, 5, 7." in prompts[0], prompts[0][:200])
+    for d in work.glob("look_*"):
+        answer(d, {1, 2, 5})
+    pc("look", "white")
+    pc("retype", "white")
+    pc("look", "white", "--hold", "2")
+    code, log = pc("retype", "white")
+    left = sorted(f.stem for f in work.glob("type_*/page_*.jpg"))
+    check("a page held while others wait to be typed out: the others go on", code == 1 and left == ["page_0001", "page_0005"], (code, left, log))
+    src = root / "large.md"
+    src.write_text("Large sheet", encoding="utf-8")
+    code, log = pc("replace", "white", "--pages", "12", "--from", src, "--how", "x")
+    check("replace on a page of 139 inches: exit 0, no traceback", code == 0 and "Traceback" not in log, log[-400:])
+    src.write_text("", encoding="utf-8")
+    pc("replace", "white", "--pages", "5", "--from", src, "--how", "x")
+    pc("replace", "white", "--pages", "5", "--from", src, "--how", "y")
+    pc("look", "white")
+    check("a printed page that came back empty is looked at again", list(work.glob("look_*/page_0005.txt")))
+    md = book / "full_text.md"
+    md.write_bytes(md.read_bytes().replace(b"<!-- page 7 -->", b"<!-- page 7 -->\nodd\rline", 1))
+    again = ("look", "white", "--user-agreed", "--no-patient-data", "--batches", "9")   # changed text: a new check
+    pc(*again)
+    before = list(work.glob("look_*/page_0007.txt"))
+    for d in work.glob("look_*"):
+        answer(d)
+    pc(*again)
+    check("a lone carriage return in the text: the answer counts", before and not list(work.glob("look_*/page_0007.txt")), before)
+
+
 PATIENT = {2: "病歷號碼：００１２３４５６７", 3: "身分證A123456789", 4: "Patient Name: Test Person", 6: "０９１２－３４５－６７８",
            7: "出生年月日 1950/01/01"}
 
@@ -229,7 +274,7 @@ def test_pc(root):
 with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp)
     with ThreadPoolExecutor(4) as ex:
-        jobs = [ex.submit(f, root) for f in (test_look, test_blank_and_scan, test_patient, test_pc)]
+        jobs = [ex.submit(f, root) for f in (test_look, test_blank_and_scan, test_white_paper_and_late_hold, test_patient, test_pc)]
     for j in jobs:
         j.result()
 

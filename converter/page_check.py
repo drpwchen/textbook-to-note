@@ -192,7 +192,7 @@ class Book:
 
     def shown(self, n: int) -> str:
         """The text of a page as it is shown for comparison: without the converter's own comments."""
-        return COMMENT.sub("", one_newline(self.page(n))).strip()
+        return COMMENT.sub("", one_newline(self.page(n)).replace("\r", "\n")).strip()
 
     def rewrite(self, new: dict[int, str], rec: dict, checked: bool, pdf: Path) -> None:
         """Put `new` texts in place of those pages, save the record, split the chapters again."""
@@ -319,6 +319,17 @@ def picture(page) -> "pymupdf.Pixmap":
     return page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), alpha=False)
 
 
+def no_print(page) -> bool:
+    """Nothing is printed on it: empty, or the scan of white paper."""
+    import ocr_pages
+    if patient_check.is_blank(page):
+        return True
+    with tempfile.TemporaryDirectory() as tmp:
+        image = Path(tmp) / "page.png"
+        ocr_pages.render(page, 100).save(image)
+        return ocr_pages.ink_fraction(str(image)) < ocr_pages.INK_MIN
+
+
 def refuse_held(rec: dict, pages) -> None:
     held = sorted(set(pages) & set(rec["held"]))
     if held:
@@ -361,21 +372,15 @@ class Progress:
 def put(book: Book, new: dict[int, str], how: str, pdf: Path) -> None:
     """New text for these pages, with two checks a model does not make for itself: a text that got much shorter,
     and text on a page without print."""
-    import ocr_pages
     how = re.sub(r"-{2,}|[<>\r\n]", " ", how).strip()
     new = {p: re.sub(r"\A\s*\[BLANK PAGE\]\s*\Z", "", t).strip() for p, t in new.items()}
     size = lambda t: len(re.sub(r"[\s|#*\-]|<[^>\n]*>", "", t))
     rec, odd = book.record(), {}
-    with pymupdf.open(pdf) as doc, tempfile.TemporaryDirectory() as tmp:
+    with pymupdf.open(pdf) as doc:
         for p, t in new.items():
             old = max(size(book.shown(p)), rec["longest"].get(str(p), 0))
             rec["longest"][str(p)] = old
-            image = Path(tmp) / "page.png"
-            if p <= doc.page_count:
-                doc[p - 1].get_pixmap(dpi=100, alpha=False).save(image)
-                empty = ocr_pages.ink_fraction(str(image)) < ocr_pages.INK_MIN
-            else:
-                empty = False
+            empty = p <= doc.page_count and no_print(doc[p - 1])
             if t and empty:
                 odd[p] = "text on a page without print: it may be invented"
             elif not empty and old >= SHORTER_MIN and size(t) < SHORTER * old:
@@ -383,8 +388,9 @@ def put(book: Book, new: dict[int, str], how: str, pdf: Path) -> None:
     rec["looked"] = sorted(set(rec["looked"]) - set(new))
     rec["given_up"] = sorted(set(rec["given_up"]) - set(new))
     rec["redone"].update({str(p): how for p in new})
-    for p in new:
-        rec["odd"].pop(str(p), None)
+    for p in new:       # also when the new text is the same as before, for example empty again
+        for store in ("odd", "look", "settled"):
+            rec[store].pop(str(p), None)
     rec["odd"].update({str(p): why for p, why in odd.items()})
     book.rewrite({p: f"<!-- page {p} was read again: {how} -->\n{t}" for p, t in new.items()}, rec, False, pdf)
     print(f"replaced: {show(new)}")
@@ -434,6 +440,13 @@ def drop(folder: Path) -> None:
         patiently(folder.rmdir)
 
 
+def write_prompt(folder: Path) -> None:
+    pages = sorted(int(f.stem[5:]) for f in folder.glob("page_*.jpg"))
+    if pages:
+        write(folder / "PROMPT.md", (page_prompts.look_batch if folder.name.startswith("look_")
+                                     else page_prompts.type_batch)(pages))
+
+
 def hand_out(book: Book, doc, rec: dict, kind: str, pages: list[int], size: int, most: int) -> list[Path]:
     """Write folders for `pages` until `most` are waiting; the folders that wait, oldest first."""
     waiting = {d: [int(f.stem[5:]) for f in d.glob("page_*.jpg")] for d in sorted(book.work.glob(f"{kind}_*"))}
@@ -449,7 +462,7 @@ def hand_out(book: Book, doc, rec: dict, kind: str, pages: list[int], size: int,
             if kind == "look":
                 write(d / f"page_{p:04d}.txt", page_prompts.look_page(book.shown(p)))
             (d / f"page_{p:04d}.jpg").write_bytes(picture(doc[p - 1]).tobytes("jpeg", jpg_quality=90))
-        write(d / "PROMPT.md", (page_prompts.look_batch if kind == "look" else page_prompts.type_batch)(part))
+        write_prompt(d)
         rec["images"] += len(part)
         waiting[d] = part
     book.save(rec)
@@ -517,6 +530,9 @@ def cmd_look(a) -> int:
                 for f in (d / f"page_{p:04d}.jpg", d / f"page_{p:04d}.txt"):
                     if f.is_file():
                         patiently(f.unlink)
+            if d.is_dir() and d.name.startswith(("look_", "type_")):
+                write_prompt(d)
+        rec["queue"] = [p for p in rec["queue"] if p not in hold]
         book.save(rec)
     with pymupdf.open(pdf) as doc:
         if doc.page_count < max(book.spans):
@@ -525,8 +541,12 @@ def cmd_look(a) -> int:
             agree(book, doc, rec, a)
         take_answers(book, rec)
         for p in Progress(book, rec).to_look:    # nothing to compare: no need to send it
-            if not book.shown(p) and str(p) not in rec["redone"]:
-                rec["look"][str(p)] = {"key": key(""), "verdict": "ok" if patient_check.is_blank(doc[p - 1]) else "redo", "errors": []}
+            if book.shown(p):
+                continue
+            if no_print(doc[p - 1]):
+                rec["look"][str(p)] = {"key": key(""), "verdict": "ok", "errors": []}
+            elif str(p) not in rec["redone"]:
+                rec["look"][str(p)] = {"key": key(""), "verdict": "redo", "errors": []}
         now = Progress(book, rec)
         if now.to_look:
             hand_out(book, doc, rec, "look", now.to_look, LOOK_PAGES, a.batches)

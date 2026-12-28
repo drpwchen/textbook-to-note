@@ -107,7 +107,8 @@ Images SHALL have a long edge of 2,576 px, less where more than 4,784 patches of
 #### Scenario: nothing to compare
 - **GIVEN** a page without text in the book
 - **WHEN** `look` runs
-- **THEN** it is not handed out: a blank page counts as good, any other as wrong
+- **THEN** it is not handed out: a page without print, also the scan of white paper, counts as good, any other as wrong; a redone page that
+  is still empty although something is printed on it is handed out
 
 **Negative constraints**
 - MUST NOT hand out more than 5 pages to look at, or 10 to type out, in one folder.
