@@ -18,6 +18,7 @@
 - [x] A look inside Claude Code with a real agent: 5 pages of the bundled sample with 3 planted errors, all 3 found (Haiku, 61,000 tokens, 29 s). Scores were measured through the API
 
 ## Ship
-- [x] `CHANGELOG.md` entry under [Unreleased]
-- [ ] Version bump and tag (release step)
-- [ ] Archive: fold the delta into `openspec/specs/`, move this directory to `changes/archive/`
+- [x] `CHANGELOG.md` entry, released as 1.2.0
+- [x] Version bump to 1.2.0
+- [ ] Tag and GitHub release (release step)
+- [x] Archive: fold the delta into `openspec/specs/`, move this directory to `changes/archive/`

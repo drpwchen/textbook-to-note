@@ -10,7 +10,7 @@ project used loose semantic versioning; from 1.0.0 it follows Semantic Versionin
 what is covered, and why a change to default output is a minor version, is in
 [`docs/versioning.md`](docs/versioning.md).
 
-## [Unreleased] — Every page looked at, signs that vanished from the text, and the page a chapter opens on
+## [1.2.0] — 2026-12-28 — Every page looked at, signs that vanished from the text, and the page a chapter opens on
 
 **Existing corpora change** for two groups of books, neither visible when you read the text. Books whose
 publisher uses symbol fonts: convert them again, re-run `--resplit`, rebuild the search index. Books split
@@ -23,8 +23,9 @@ by heading patterns: re-run `--resplit --force`, rebuild the index.
   page. On real pages Claude Haiku 5.5 called 39 of 42 wrong pages wrong and pointed at 75 of 81 lost or turned signs and directions, for
   about US$1 per 600 pages at list prices; Claude Sonnet 5.6 typed out 53 pages with 391 of 393 test items right. It is a strong filter, not a
   guarantee, and labels inside figures are not read. How it was measured, and what it costs: `docs/ocr-ladder.md`.
-- **A check for patient data that runs before any page is sent** (`converter/patient_check.py`): chart and ID numbers, birth dates, name
-  fields, phone numbers. It runs on your computer and prints page numbers only. Pages can be held back (`look --hold`). It always misses some and is no clearance.
+- **A check for patient data** (`converter/patient_check.py`): chart and ID numbers, birth dates, name fields, phone numbers. It runs on your
+  computer and prints page numbers and the kind of thing found, never the text. The skill runs it first, and `look` runs it again before it hands out
+  any page. Pages can be held back (`look --hold`). It always misses some and is no clearance.
 - **What can this computer do?** `converter/pc_check.py` says whether the graphics card or the processor can do the text recognition and how long a book
   takes; `--try` measures it on 3 pages of your book.
 - **New text for a page is tested**: `replace` and `retype` name pages that came back much shorter than before, and text on pages without print.
@@ -53,7 +54,7 @@ by heading patterns: re-run `--resplit --force`, rebuild the index.
 - **The opening page of a chapter is cited correctly in books without a usable outline.** A split by heading
   pattern left the `<!-- page N -->` marker in the previous file, so the text up to the next marker was
   counted as page N+1, and a chapter shorter than a page had no page at all. Every file now starts with the
-  marker of its page. `--resplit` adds it to old split files that it carries over.
+  marker of its page. `--resplit` adds it to old split files that it carries over (not to leftover files of more than 10,000 characters without any marker).
 - **Two OCR conversions at the same time no longer share one GPU lease.** Both used the same lease name, so the second
   ran beside the first, and whichever finished first ended the other's lease.
 - **A scan placed on an enormous page can be read by OCR.** A page of about 100 inches became an image of 670 million
