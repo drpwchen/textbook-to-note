@@ -108,7 +108,7 @@ Images SHALL have a long edge of 2,576 px, less where more than 4,784 patches of
 - **GIVEN** a page without text in the book
 - **WHEN** `look` runs
 - **THEN** it is not handed out: a page without print, also the scan of white paper, counts as good, any other as wrong; a redone page that
-  is still empty although something is printed on it is handed out
+  is still empty although something is printed on it is handed out. Scans taken for blank are named by `status` and do not count as looked at
 
 **Negative constraints**
 - MUST NOT hand out more than 5 pages to look at, or 10 to type out, in one folder.
@@ -137,6 +137,7 @@ book is checked when every page that is not held or given up was looked at and e
 - **THEN** the book stays unchecked
 
 **Negative constraints**
+- MUST NOT put a late result over a page that was replaced, given up or settled in the meantime.
 - MUST NOT redo a page over and over on its own: after one round a page is in doubt and is named.
 
 ### Requirement: New text for a page is tested for two things a model does not notice

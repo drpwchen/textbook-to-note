@@ -201,6 +201,22 @@ def test_white_paper_and_late_hold(root):
         answer(d)
     pc(*again)
     check("a lone carriage return in the text: the answer counts", before and not list(work.glob("look_*/page_0007.txt")), before)
+    code, log = pc("settle", "white", "--pages", "5", "--as", "good")
+    code, log = pc("look", "white")
+    check("scans taken for white paper are named and do not count as looked at",
+          code == 0 and "taken for blank paper, not sent, nobody compared them: 3, 6" in log and "looked at: 9 (1, 5, 7-13)" in log, (code, log))
+    pc("retype", "white", "--pages", "1,5,7-9")
+    src.write_text("Text from another tool", encoding="utf-8")
+    pc("replace", "white", "--pages", "7", "--from", src, "--how", "x")
+    pc("give-up", "white", "--pages", "8")
+    pc("settle", "white", "--pages", "9", "--as", "good")
+    waiting = sorted(f.stem for f in work.glob("type_*/page_*.jpg"))
+    (next(work.glob("type_*")) / "new.md").write_text("".join(f"<!-- page {n} -->\nlate text\n" for n in (1, 5, 7, 8, 9)), encoding="utf-8")
+    code, log = pc("retype", "white")
+    got = pages_of(book / "full_text.md")
+    check("pages dealt with another way leave the queue of retype, and a late result does not overwrite them",
+          waiting == ["page_0001", "page_0005"] and code == 0 and b"late text" in got[1] and b"another tool" in got[7]
+          and b"could not be read" in got[8] and b"late text" not in got[9], (code, waiting, log))
 
 
 PATIENT = {2: "病歷號碼：００１２３４５６７", 3: "身分證A123456789", 4: "Patient Name: Test Person", 6: "０９１２－３４５－６７８",

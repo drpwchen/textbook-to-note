@@ -83,7 +83,7 @@ way to take, permission to install an OCR engine, and the cost of sending pages.
    `python converter/post_convert.py --index` instead.
 7. **Report** in the user's language, short:
    - how many pages the book has, how many were looked at, which were redone and with what
-   - pages in doubt, unreadable or left out, or that there are none; if the old text layer was not used, say so
+   - pages in doubt, unreadable, left out or taken for blank paper (very faint print can look blank: name them, the user has a look), or that there are none; if the old text layer was not used, say so
    - what was sent to Anthropic (or your provider): image and text of the looked-at pages, and all text you read; and what it cost by the printed estimate
    - that a look finds most errors, not all: check doses and thresholds against the PDF. Labels inside figures and flowcharts are not read by any route
    - one example of how to ask this book a question

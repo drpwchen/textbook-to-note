@@ -330,6 +330,11 @@ def no_print(page) -> bool:
         return ocr_pages.ink_fraction(str(image)) < ocr_pages.INK_MIN
 
 
+def white_paper(rec: dict) -> list[int]:
+    """Scanned pages taken for blank. Very faint print can look like that, so they are named."""
+    return sorted(int(n) for n, a in rec["look"].items() if a.get("white") and n not in rec["settled"])
+
+
 def refuse_held(rec: dict, pages) -> None:
     held = sorted(set(pages) & set(rec["held"]))
     if held:
@@ -392,6 +397,7 @@ def put(book: Book, new: dict[int, str], how: str, pdf: Path) -> None:
         for store in ("odd", "look", "settled"):
             rec[store].pop(str(p), None)
     rec["odd"].update({str(p): why for p, why in odd.items()})
+    take_back(book, rec, new, "type")
     book.rewrite({p: f"<!-- page {p} was read again: {how} -->\n{t}" for p, t in new.items()}, rec, False, pdf)
     print(f"replaced: {show(new)}")
     empty = [p for p, t in new.items() if not t]
@@ -445,6 +451,18 @@ def write_prompt(folder: Path) -> None:
     if pages:
         write(folder / "PROMPT.md", (page_prompts.look_batch if folder.name.startswith("look_")
                                      else page_prompts.type_batch)(pages))
+
+
+def take_back(book: Book, rec: dict, pages, *kinds) -> None:
+    """These pages are not wanted from a model any more: out of the queue and out of the folders already written."""
+    rec["queue"] = [p for p in rec["queue"] if p not in pages]
+    for kind in kinds:
+        for d in book.work.glob(f"{kind}_*"):
+            for p in pages:
+                for f in (d / f"page_{p:04d}.jpg", d / f"page_{p:04d}.txt"):
+                    if f.is_file():
+                        patiently(f.unlink)
+            write_prompt(d)
 
 
 def hand_out(book: Book, doc, rec: dict, kind: str, pages: list[int], size: int, most: int) -> list[Path]:
@@ -525,14 +543,7 @@ def cmd_look(a) -> int:
         hold = parse_pages(a.hold)
         book.need(hold)
         rec["held"] = sorted(set(rec["held"]) | set(hold))
-        for d in book.work.glob("*_*"):       # already written, perhaps not yet opened
-            for p in hold:
-                for f in (d / f"page_{p:04d}.jpg", d / f"page_{p:04d}.txt"):
-                    if f.is_file():
-                        patiently(f.unlink)
-            if d.is_dir() and d.name.startswith(("look_", "type_")):
-                write_prompt(d)
-        rec["queue"] = [p for p in rec["queue"] if p not in hold]
+        take_back(book, rec, hold, "look", "type")
         book.save(rec)
     with pymupdf.open(pdf) as doc:
         if doc.page_count < max(book.spans):
@@ -544,7 +555,8 @@ def cmd_look(a) -> int:
             if book.shown(p):
                 continue
             if no_print(doc[p - 1]):
-                rec["look"][str(p)] = {"key": key(""), "verdict": "ok", "errors": []}
+                rec["look"][str(p)] = {"key": key(""), "verdict": "ok", "errors": [],
+                                       "white": not patient_check.is_blank(doc[p - 1])}   # a guess from the ink on the scan
             elif str(p) not in rec["redone"]:
                 rec["look"][str(p)] = {"key": key(""), "verdict": "redo", "errors": []}
         now = Progress(book, rec)
@@ -560,7 +572,8 @@ def cmd_look(a) -> int:
                 print(f"  page {p}: {Progress.reason(rec, str(p))}")
     if now.to_look or now.to_redo:
         return 1
-    rec.update(checked=book.sha, looked=sorted(set(book.spans) - set(rec["held"]) - set(rec["given_up"])), images=0,
+    rec.update(checked=book.sha, looked=sorted(set(book.spans) - set(rec["held"]) - set(rec["given_up"]) - set(white_paper(rec))),
+               images=0,
                images_checked=rec["images"] or rec["images_checked"])
     book.save(rec)
     clear_work(book.work)
@@ -613,6 +626,7 @@ def cmd_settle(a) -> int:
     rec = book.record()
     for p in pages:
         rec["settled"][str(p)] = {"key": key(book.shown(p)), "as": a.verdict}
+    take_back(book, rec, pages, "type")
     book.save(rec)
     print(f"{'good' if a.verdict == 'good' else 'left as they are, in doubt'}: {show(pages)}")
     return 0
@@ -713,6 +727,8 @@ def status_of(book: Book) -> int:
         print(f"in doubt: page {p}: {why}")
     if r["held"]:
         print(f"not sent, nobody compared them: {show(r['held'])}")
+    if white_paper(r):
+        print(f"taken for blank paper, not sent, nobody compared them: {show(white_paper(r))}")
     print(f"page images written for looking: {r['images_checked']}")
     return 0
 
@@ -757,6 +773,7 @@ def cmd_give_up(a) -> int:
     rec["given_up"] = sorted(set(rec["given_up"]) | set(pages))
     for p in pages:
         rec["redone"].pop(str(p), None)
+    take_back(book, rec, pages, "type")
     book.rewrite({p: LOST.format(p) for p in pages}, rec, was_checked, pdf)
     print(f"given up: {show(pages)}")
     return 0
