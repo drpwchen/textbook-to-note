@@ -245,9 +245,10 @@ during initial setup:
   hit. Never `Read` an entire `full_text.md` or a whole chapter file into
   context — a single book can be well over 1M tokens, and reading it whole
   defeats the entire point of converting to a searchable corpus.
-- Checking a converted book means looking at about 20 pages, not reading it. Past 60 page
-  images of one book, state the cost and get a yes first (`converter/page_check.py` stops there).
-- Frontier-vision figure escalation (ladder step 5 in `docs/ocr-ladder.md`)
+- Open no page image and read no text of a new book before `converter/patient_check.py` has run and the user agreed to the cost that
+  `converter/page_check.py look` prints. Then the page look goes to a cheap model in the folders the script writes, not to you, and
+  only wrong pages are typed out again. Asked once per book. The order and the numbers: `docs/ocr-ladder.md`.
+- Frontier-vision figure escalation (asking a model to find a figure)
   is per-figure opt-in and capped — at most a small fixed number of
   escalations per note. Prefer leaving a `<!-- TODO: figure -->` placeholder
   over a third escalation on the same note, and never batch-escalate a set

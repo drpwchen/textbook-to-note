@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/drpwchen/textbook-to-note/actions/workflows/ci.yml/badge.svg)](https://github.com/drpwchen/textbook-to-note/actions/workflows/ci.yml)
 
-Turn your own PDF textbooks into an AI-searchable knowledge base and structured, fully-cited notes — figures included. A local-first pipeline that spends (almost) zero LLM tokens on the heavy lifting and reserves the frontier model for what needs judgment: comparing a sample of pages with their text, and synthesizing a note you can actually learn from.
+Turn your own PDF textbooks into an AI-searchable knowledge base and structured, fully-cited notes — figures included. Programs on your computer do the converting; an AI does what needs eyes and judgment: comparing the pages with their text, for about US$1 per 600 pages, and synthesizing a note you can actually learn from.
 
 **[繁體中文說明，含沒寫過程式也能照做的步驟 → README.zh-TW.md](README.zh-TW.md#第一次用從零到第一份筆記)**
 
@@ -41,10 +41,10 @@ No programming needed. Once it is installed, one sentence to Claude ("make this 
 |---|---|
 | **Computer** | Windows 10/11 or a Mac (Apple silicon or Intel). Phones and tablets do not work. No graphics card needed. 1 GB of free disk. |
 | **Downloads** | Python, Claude Code, this tool (about 4 MB) and its packages (about 120 MB, 310 MB installed). |
-| **Cost** | The tool is free. Checking a book and writing notes use Claude Code, which needs a paid Claude plan (Pro or higher); a free account does not work; ChatGPT and other subscriptions are untested. Putting one book into the library is estimated to use about as much of the plan as US$1–2 at API list prices. |
-| **What leaves your computer** | Converting runs on your computer. Checking does not: every page image and all text that Claude opens is sent to Anthropic. It starts with about 20 pages and opens more when it finds bad ones. It asks before going over 60 page images of one book; there is no such limit for text. **A scan, or a book whose text has to be recognised again, may be sent in full**, as the text of the whole book or as every page. In three trial runs with a 33-page chapter, Claude looked at 23 pages of the normal PDF (and read bits of text from the others), at all 33 pages of the one with a broken text layer, and at 24 pages of the scan plus the text of all 33. What it reads for a note or a question is sent too. Only what Claude never opens stays on your computer. If you do not want that, do not use the sentence; run [the commands yourself](#fallback-the-commands-without-claude), which send nothing from your book. The tool also asks GitHub at most once a day whether a new version exists, with none of your data. |
-| **Do not put in** | Patient records, reports, or anything that identifies a patient. |
-| **Which books work** | Best: PDFs whose text you can select with the mouse. The text inside old scans is often wrong; Claude notices and redoes those pages. When every page is only a picture, it gives you a choice of ways. Password-protected PDFs do not work. |
+| **Cost** | The tool is free. Checking a book and writing notes use Claude Code, which needs a paid Claude plan (Pro or higher); a free account does not work; ChatGPT and other subscriptions are untested. For a 600-page book, having every page compared comes to about US$1 at API list prices (December 2026), typing out 3 in 10 pages again to about US$4, a whole scan to about US$14. On a plan you pay nothing extra; it uses part of the weekly limit, for Pro an **estimated** 1–4% for comparing and 8–16% for typing out a whole book. Claude tells you the numbers for your book and asks once before it starts. |
+| **What leaves your computer** | Converting runs on your computer, and so does a check for patient data, which comes first. Then Claude asks. **If you agree, the image and the text of every page are sent to Anthropic**, once for comparing and again for pages that have to be redone; you can name pages to leave out. If you say no, no page is sent for checking, and the book is marked as not checked. What Claude reads for a note or a question is sent too, whatever you chose. If nothing at all may leave the computer, do not use Claude for the book; run [the commands yourself](#fallback-the-commands-without-claude), which send nothing from your book. The tool also asks GitHub at most once a day whether a new version exists, with none of your data. |
+| **Do not put in** | Patient records, reports, or anything that identifies a patient. The check for patient data always misses some (handwriting, faces, names without a label); it does not make such a file safe to send. |
+| **Which books work** | Best: PDFs whose text you can select with the mouse. The text inside old scans is often wrong; comparing the pages shows it, and those pages are redone. When every page is only a picture, it gives you a choice of ways. Password-protected PDFs do not work. |
 
 ### 1. Install Python
 
@@ -95,12 +95,14 @@ Make the PDF in examples/sample readable for you and put it into the library
 
 Claude asks before it runs a command or writes a file; read it and choose "Yes". It then does all of this by itself:
 
-1. Converts the PDF to text.
-2. Compares about 20 pages with their images, more when it finds bad ones. Text can look normal and still not be what is printed; only the image shows it.
-3. Finds how far bad pages go, redoes them another way and looks again, until they are right. Pages that cannot be saved are emptied and say so, so that no garbage gets into the library.
-4. Puts the book into the library (`corpus` in the tool folder) and tells you how many pages it has, how many were looked at, which are in doubt, what was sent to Anthropic (page images and text), and how to ask the book a question.
+1. Looks for patient data on your computer and names the pages that look like it. Nothing has been sent yet.
+2. Converts the PDF to text.
+3. **Asks you once**: is it urgent, may the pages be sent, and what it costs. If it is not urgent it also tells you what your own computer could do and how long that takes.
+4. Has every page compared with its image. Text can look normal and still not be what is printed; only the image shows it.
+5. Redoes only the pages that are wrong and compares them again. Pages that cannot be saved are emptied and say so, so that no garbage gets into the library.
+6. Puts the book into the library (`corpus` in the tool folder) and tells you how many pages it has, which were redone, which are in doubt, what was sent to Anthropic, and how to ask the book a question.
 
-It is a sample, not every page: a few scattered bad pages can still be missed.
+A look finds most errors, not all of them: in our test 39 of 42 wrong pages. Check doses and thresholds against the PDF.
 
 ### 5. Have Claude write the first note (about 5–10 minutes)
 
@@ -127,7 +129,7 @@ AI can still be wrong. Always check doses, thresholds and contraindications agai
    Make books/[file name].pdf readable for you and put it into the library
    ```
 
-   When every page is only a picture and no text recognition is installed, it stops and lets you choose: a copy whose text can be selected, recognition on your own computer (it says how long), or Claude reading the whole book (it says what that costs).
+   When every page is only a picture and no text recognition is installed, it lets you choose: a copy whose text can be selected, recognition on your own computer (it checks what your computer can do and says how long), or online (it says what that costs).
 3. Then ask it questions about the book, or paste this for a note, replacing what is in [brackets]:
 
    ```text
@@ -276,11 +278,11 @@ This pipeline treats each of those as a distinct engineering problem with a deli
 
 ## The five stages
 
-### 1 · Convert — PDF/EPUB → clean markdown, 0 tokens
+### 1 · Convert — PDF/EPUB → clean markdown
 
-PyMuPDF text extraction at ~130 ms/page. Two non-obvious pieces:
+PyMuPDF text extraction at ~130 ms/page. Converting costs no tokens; having the pages compared afterwards does (see [Cost](#cost)). Two non-obvious pieces:
 
-- **A text layer counts once somebody has looked** — a native text layer can *lie*: old OCR that misread the page, a font with a wrong character table, text shifted by one page, all made of perfectly normal characters. The program makes two cheap checks (next to no text on the first 5 pages; mostly unusual characters on sampled pages) to decide whether to start with OCR, and passing them proves nothing. So an AI agent then compares about 20 pages with their images: one random page from each twelfth of the book, plus the 8 least like the rest of it (`converter/page_check.py`). A book nobody looked at is named as not checked.
+- **A text layer counts once somebody has looked** — a native text layer can *lie*: old OCR that misread the page, a font with a wrong character table, text shifted by one page, all made of perfectly normal characters. The program makes two cheap checks (next to no text on the first 5 pages; mostly unusual characters on sampled pages) to decide whether to start with OCR, and passing them proves nothing. So, with your yes, a cheap model then compares every page with its image, and only wrong pages are done again (`converter/page_check.py look`). A book nobody looked at is named as not checked.
 - **Column-aware reading order** — line-level column clustering reconstructs true reading order on two-column layouts, with an exact-fallback path so single-column pages are byte-identical to the trivial extraction. (`T2N_COLUMN_SORT=0` to disable.)
 - **Signs of publisher symbol fonts are kept** — some books draw `<`, `≥`, `±` or `−` with a font that has no Unicode table, and the sign silently vanished: "< 25 mmHg" became "25 mmHg". The converter knows the glyph names of the common ones and says so when it meets one it does not know. (`T2N_SYMBOL_FONTS=0` restores the old output.)
 - **Off-centre gutters are measured, not assumed** (0.9.0) — the column sort used to split every page at its centre. On BMJ-style pages, whose gutter sits at 0.59 of the width, every left-column line straddled the centre and the output alternated between the columns line by line (1,005 of 1,348 adjacent body-line pairs in one paper). The converter now measures the real gutter from the column-width lines; when the centre split would misfile lines across it, the page gets plain extraction (its `T2N_COLUMN_SORT=0` text) instead. (`T2N_COLUMN_GUTTER_CHECK=0` restores the old output.)
@@ -297,7 +299,7 @@ PyMuPDF text extraction at ~130 ms/page. Two non-obvious pieces:
 - **Whole-book table-failure warning** — table loss is bimodal: a book either extracts tables fine or silently loses every one. If `pdfplumber` parses 0 pages while `fitz` opens the file, or a book yields 0 tables despite ≥10 table captions, the conversion report and the markdown itself get a loud warning instead of nothing at all. Detection only — extraction is unchanged. Fires on 22 of 34 zero-table books in our corpus and on none of the books that extract tables. **Partial loss is caught too**: a book that recovers some tables but fewer than `BOOK_PARTIAL_TABLE_RATIO` (0.20) per caption is warned about as well — measured over 171 converted books the median tables:captions ratio is 0.99 and 42 books sit below 0.20, including large references the zero-rule never flagged. (`T2N_BOOK_TABLE_CHECK=0` to disable.)
 - **Book-level table-reliability banner** — some books are just hostile to table extraction: when a large fraction of a book's tables trip a structural QC flag, the individual `⚠️` markers don't convey that the *whole book*'s tables are unreliable. The QC gate sees structure, not value-on-wrong-row misbinding, so a high flag rate is a proxy for "don't trust any table here without the PDF". The trigger is **content loss**, not any QC flag: measured across a 6-book pilot, any-flag rates cluster at 39-64% for every dense clinical book, so they separate nothing, while content-retention (text on the page that reached no cell) runs 40/27/17/12/2/0%. If ≥`BOOK_CONTENT_LOSS_RATE` (25%) of a book's tables (given ≥10 of them) lost content, a `> [!caution]` banner is hung at the top of the markdown telling the downstream LLM to verify every table against the source PDF, and `reliability_flagged` / `content_loss_rate` / `flag_rate` land in the per-book stats. Detection only.
 
-Scanned and font-broken books fall through an **OCR ladder** — Surya → PaddleOCR-VL → local vision model → frontier vision as the true last resort. The automatic routing of `--batch-dir` is **per book**: a PDF that trips one of the two cheap checks goes to OCR as a whole, and the tool never mixes engines inside a book on its own. When only some pages are bad, `page_check.py replace` changes those and leaves every other page byte for byte as it was. Computers without a graphics card can use RapidOCR (about 5 seconds a page). A **reference OCR adapter ships** (`converter/surya_adapter.py`, targeting Surya 0.22.x) behind a documented interface, so a different engine can take that rung without touching the converter — see [`docs/surya-adapter.md`](docs/surya-adapter.md), which also carries the server memory caps you want set *before* your first run. See [`docs/ocr-ladder.md`](docs/ocr-ladder.md) for the ladder itself, including a **hardware-tier model-selection table** (no-GPU / Apple Silicon / NVIDIA 8GB / 16GB+) so you pick an engine and ollama model that actually fit your VRAM instead of OOMing mid-book.
+Scanned and font-broken books fall through an **OCR ladder** — Surya → PaddleOCR-VL → local vision model. Typing pages out online is a separate way that you choose, with its price next to the time your computer needs. The automatic routing of `--batch-dir` is **per book**: a PDF that trips one of the two cheap checks goes to OCR as a whole, and the tool never mixes engines inside a book on its own. When only some pages are bad, `page_check.py replace` or `retype` changes those and leaves every other page byte for byte as it was. Computers without a graphics card can use RapidOCR (about 5 seconds a page). A **reference OCR adapter ships** (`converter/surya_adapter.py`, targeting Surya 0.22.x) behind a documented interface, so a different engine can take that rung without touching the converter — see [`docs/surya-adapter.md`](docs/surya-adapter.md), which also carries the server memory caps you want set *before* your first run. See [`docs/ocr-ladder.md`](docs/ocr-ladder.md) for the ladder itself, including a **hardware-tier model-selection table** (no-GPU / Apple Silicon / NVIDIA 8GB / 16GB+) so you pick an engine and ollama model that actually fit your VRAM instead of OOMing mid-book.
 
 ### 2 · Chunk — into semantically searchable units
 
@@ -357,7 +359,8 @@ Use the GitHub form above. A local-path marketplace (`/plugin marketplace add <f
 ## Repo layout
 
 ```
-converter/    PDF/EPUB → markdown (convert.py), looking at pages and repairing them (page_check.py)
+converter/    PDF/EPUB → markdown (convert.py), looking at pages and repairing them (page_check.py),
+              patient data and computer checks (patient_check.py, pc_check.py)
 figures/      figure extraction + deterministic QC gate + junk pre-gate (figure_remap.py entrypoint)
 citations/    chapter-reference lint — proves every "Author Ch.N" points at a real chapter
 skills/       drop-in Claude Code skill definitions (textbook-to-md, figure-remap)
@@ -397,12 +400,13 @@ your agent unpacks the new version into a fresh folder and moves your `books/`, 
 
 ## Cost
 
-The converter is free and runs locally; it spends no LLM tokens. What costs money is the work of the AI: checking a book when it goes into the library (estimated at about as much of the plan as US$1–2 at API list prices per book), writing notes (stage 4) and answering questions. That runs inside whatever AI coding agent you already use (for example a Claude Code subscription) and is metered by that agent, not by this repo. OCR and semantic search use local models, so they cost electricity and disk, not API fees.
+The converter is free and runs locally; it spends no LLM tokens. What costs money is the work of the AI: comparing a book with its pages, writing notes (stage 4) and answering questions. That runs inside whatever AI coding agent you already use (for example a Claude Code subscription) and is metered by that agent, not by this repo. For 600 pages, at the API list prices of December 2026: every page compared by Claude Haiku about US$1, 3 in 10 pages typed out by Claude Sonnet about US$4, every page about US$14. The share of a subscription's weekly limit is an estimate, Anthropic publishes none; the table is in [`docs/ocr-ladder.md`](docs/ocr-ladder.md#what-it-costs). OCR and semantic search use local models, so they cost electricity and disk, not API fees.
 
 ## Limitations
 
 - Figure extraction (stage 5) is still experimental and does not handle every book; it refuses rather than guesses when its QC gate fails.
-- Checking a book is a sample of about 20 pages. The 8 odd pages caught a single page of number codes in 49 of 49 real books, but a page carrying its neighbour's text or light misreadings in only 3–4 of 49; and when a tenth of a book is wrong in such a way, the 12 random pages alone miss it in 9–28% of cases.
+- Comparing every page finds most errors, not all: in a test on real pages, 39 of 42 wrong pages and 75 of 81 lost or turned signs and directions. About one sound page in five is called wrong and redone for nothing. Labels inside figures and flowcharts are not read by any route.
+- The check for patient data looks for chart and ID numbers, birth dates, name fields and phone numbers in the text. It misses handwriting, faces and stories, and is no clearance.
 - Automatic OCR routing is per book, not per page; single pages are repaired afterwards.
 - The QC gate sees table structure, not a value placed on the wrong row. High-risk tables are flagged for review (opt-in), not fixed automatically; verify dosages and thresholds against the PDF.
 - Converted text quality depends on the PDF. Scanned or font-broken books need OCR: with a graphics card or Apple Silicon for tables and difficult scans, on the processor (RapidOCR) for plain text.

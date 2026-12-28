@@ -93,7 +93,9 @@ def test_pages(root):
           code == 0 and n == 4 and "3, 10, 11, 12" in log
           and names == sorted(f"page_{p:04d}.{e}" for p in (3, 10, 11, 12) for e in ("png", "txt")), (code, names, log))
     pix = pymupdf.Pixmap(str(work / "page_0003.png"))
-    check("the long edge of an image is 1,100 px", abs(max(pix.width, pix.height) - 1100) <= 1, (pix.width, pix.height))
+    patches = -(-pix.width // 28) * -(-pix.height // 28)
+    check("an image is as large as a model takes it in: at most 2,576 px and 4,784 patches of 28 px",
+          max(pix.width, pix.height) <= 2576 and 4500 < patches <= 4784, (pix.width, pix.height, patches))
     text = (out / "digits" / "full_text.md").read_bytes()
     lf = lambda b: b.replace(b"\r\n", b"\n").strip()
     check("each text file is that page of full_text.md, with plain line ends",

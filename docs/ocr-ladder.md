@@ -1,9 +1,71 @@
 # OCR Ladder
 
-Principle: minimize vision-model tokens. Extract text locally first; only
-have a hosted LLM read a page for its text as the absolute last resort. Checking is
-separate: the page images and text an agent opens to compare them are sent to its
-provider, whichever engine produced the text.
+Principle: programs on your computer extract the text; a model that sees the page checks it; only pages that are
+wrong are done again. Who does them again, this computer or an online model, is the user's choice, made with the time and the
+price in front of them. Everything a model looks at or types out is sent to its provider, whichever engine produced the text.
+
+## The order for one book
+
+1. **Patient data**: `converter/patient_check.py` names pages that look like it. Runs on the computer; nothing has been sent yet. It always misses some.
+2. **Convert** with the text layer of the PDF. Free, sends nothing.
+3. **Urgent?** Yes: online, price first. No: `converter/pc_check.py` says what this computer can do, and both ways are put next to each other.
+4. **Look**: with the user's yes a cheap model compares every page with its image (`page_check.py look`).
+5. **Redo only the wrong pages**: a local engine, or an online model types them out (`page_check.py retype`). Then they are looked at once more.
+
+The steps for an agent are in "One sentence: a PDF into the library" of [`skills/textbook-to-md/SKILL.md`](../skills/textbook-to-md/SKILL.md).
+
+### What a look finds
+
+Measured on 28 December 2026 with real pages of medical books in English and Chinese: as extracted, as repaired, and with one planted error each. Claude Haiku 5.5,
+folders of 5 pages, one answer per page, the instruction of `converter/page_prompts.py` with every page:
+
+| | found |
+|---|---|
+| pages with real errors, called wrong | 39 of 42 |
+| of these, pages with many errors | 22 of 22 |
+| a sign or a direction lost or turned, pointed at | 75 of 81 |
+| a table fallen apart into loose lines, called wrong | 35 of 36 |
+| sound pages called wrong | 7 of 30 (some of them had an error the test did not know) |
+
+- **Keep the folders small.** Ten pages handed over at once with one answer at the end: 26 of 42 wrong pages, 17 of 37 tables.
+- **Keep the images large.** At 1,100 px a lost "not" was found on 16 of 24 pages, at full size (2,576 px) on 21.
+- The same page looked at twice can get two answers. It is a strong filter, not a guarantee.
+- Measured through the API with an agent's order of steps. Slides, handwriting and other models were not tested.
+
+Typing out 53 pages, 10 to a folder: Claude Sonnet 5.6 got 391 of 393 test items right, PaddleOCR-VL 1.8 on an 8 GB card 390. Haiku got 386, left out
+a column once and wrote a text for a blank page, so it only looks. **No route reads the labels inside figures and flowcharts.** A test in the program names pages
+whose new text is much shorter than the old, and text on pages without print.
+
+### What it costs
+
+API list prices of December 2026, US$:
+
+| | look at every page (Haiku) | type out 3 in 10 (Sonnet) | type out every page (Sonnet) |
+|---|---|---|---|
+| 60 pages | 0.10 | 0.41 | 1.38 |
+| 300 pages | 0.48 | 2.07 | 6.90 |
+| 600 pages | 0.96 | 4.14 | 13.80 |
+| 1,000 pages | 1.60 | 6.90 | 23.00 |
+
+On a subscription there is no bill; the work uses up part of the weekly limit. **The shares are an estimate.** Anthropic publishes no such numbers, and an agent that
+reads many images in one conversation uses several times more than one that reads few:
+
+| estimated share of a week | Pro | Max | Ultra |
+|---|---|---|---|
+| look at 600 pages | 0.6-3.6% | 0.1-0.7% | 0.1-0.4% |
+| type out 600 pages | 8-16% | 1.7-3.1% | 0.8-1.6% |
+
+### What this computer can do
+
+`pc_check.py` decides by these numbers; `--try <pdf>` measures 3 pages of the book instead of guessing.
+
+| computer | way | 600 pages take about |
+|---|---|---|
+| NVIDIA card with 8 GB, 16 GB of memory, 30 GB of free disk | PaddleOCR-VL 1.8 with vLLM, text and tables (Windows: needs WSL2) | 1-2 hours (5-8.9 pages a minute, measured) |
+| the same without vLLM | the same engine | 8 hours (1.3 pages a minute, measured) |
+| no card, desktop with 12 threads | RapidOCR, text only, **tables fall apart** | 42-59 minutes (measured) |
+| no card, old laptop | the same | several times that (not measured) |
+| Mac | RapidOCR or Surya | never measured: use `--try` |
 
 ## Choosing your hardware tier
 
@@ -55,7 +117,7 @@ own must do the same or the model sees inputs it was not tuned for.
 | 2 | Local OCR engine A (GPU, e.g. Surya) | 0 | Default OCR engine — CJK + Latin. Invoked as a subprocess through the adapter contract in [`surya-adapter.md`](surya-adapter.md), so any engine can take this rung. |
 | 3 | Local OCR engine B (fallback, e.g. PaddleOCR-VL) | 0 | Used when engine A's output looks wrong; tends to run away on dense tables, so it's fallback-only, not default |
 | 4 | Local vision model via a local inference server (e.g. ollama running a small vision model) | 0 (no hosted LLM tokens) | Weak but free; good for a rough bounding-box suggestion or a sanity check |
-| 5 | Frontier-model vision read (Claude, GPT, etc.) | High | Max ~20 pages per request; last resort only |
+| online | A model types the page out from its image (`page_check.py retype`) | see "What it costs" | Not a rung of `--batch-dir`. Chosen by the user: at once when it is urgent, otherwise for the wrong pages when no engine above is set up or none of them helps |
 
 `tesseract` is deliberately excluded from this ladder: for CJK text in
 particular, its output quality was too poor to be usable, and every project
@@ -97,12 +159,8 @@ already saturated by an OCR run. The resolution happens inside the worker,
 which is the only process with torch importable; the chosen device is printed
 to stderr at worker startup.
 
-Step 5 (frontier vision) is only justified for: figures/charts that need
-layout understanding beyond OCR, or when steps 1–4 have all failed on a
-given page. Every time step 4 or 5 is used, log a one-line note of *why*
-steps 1–3 failed for that page — this makes it possible to notice if a
-particular publisher/format pattern needs a permanent fix upstream instead of
-a per-document escape hatch.
+A frontier model is still the way for figures and charts whose layout has to be understood, which no OCR engine does. That
+is asked for one figure at a time, see the `figure-remap` skill.
 
 ## A text layer can lie
 
@@ -113,10 +171,8 @@ page. Twelve of fifteen such test books passed every automatic check of the conv
 - `--batch-dir` makes two cheap checks to choose the first route, for the whole book: fewer than 100
   characters on the first 5 pages together (`SCAN`), and less than half ordinary characters on 5 sampled pages
   (`FITZ-FAIL`). Either one sends the book to the OCR engine. **Passing both does not mean that the text is right.**
-- Whether it is right is found out by looking: about 20 pages, image next to text
-  (`converter/page_check.py`; how, what counts as good and what to do with bad pages is in "One sentence: a PDF
-  into the library" of [`skills/textbook-to-md/SKILL.md`](../skills/textbook-to-md/SKILL.md)).
-- Single pages change only through `page_check.py replace`; the converter never mixes engines inside a book
+- Whether it is right is found out by looking at every page, image next to text (`page_check.py look`, see "The order for one book").
+- Single pages change only through `page_check.py replace` and `retype`; the converter never mixes engines inside a book
   on its own.
 
 ## OCR output can fail silently too

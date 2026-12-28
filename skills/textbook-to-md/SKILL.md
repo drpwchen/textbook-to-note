@@ -7,7 +7,7 @@ description: >
   (3) batch-converting a set of reference books into a knowledge base,
   (4) the user wants a book put into the library or checked: "把這本書轉成你能讀的，收進書庫",
   "檢查這本書", "make this book readable for you".
-  Conversion is local and costs no tokens; you then compare about 20 pages with their images.
+  Conversion is local and costs no tokens. Before any page is sent: patient data check, cost, one question.
 ---
 
 # Textbook-to-Markdown Converter
@@ -30,86 +30,106 @@ A conversion that ends with `[OK]` proves none of this: a PDF can carry a text l
 with its pages, and only somebody who sees both can tell. Use the Python in `{REPO}/.venv` and run
 from `{REPO}`; `python shared/config.py` prints the folders. `<book>` is the folder name under `OUTPUT_DIR`.
 
-**Ask only these three things**, otherwise go on without stopping: which way to take for a scan, permission
-to install an OCR engine, and the cost before you go over 60 page images of one book.
+**Ask only about these**, otherwise go on without stopping: pages that may hold patient data, whether it is urgent, which
+way to take, permission to install an OCR engine, and the cost of sending pages. Put what you can into one message.
+
+**Until the user has agreed in step 3, open no page image and read none of the book's text.**
 
 ### The way there
 
-1. **Convert**, unless `OUTPUT_DIR/<book>/full_text.md` is already there:
-   `python converter/convert.py "<the PDF>" --glossary-pairs`. "Almost no text was found" means a scan: see below.
-2. **Look.** `python converter/page_check.py pages <book>` picks 20 pages and writes `page_NNNN.png` and
-   `page_NNNN.txt`. Open every image and compare it with its text.
-   **A page is good when** all running text is there, in reading order, no number differs, and at most 1 word
-   (Chinese: 1 character) in 100 is wrong. Pictures, their inner labels and page decoration do not count.
-   Do not lower this to get done.
-   **You cannot look at images here** (a rule or hook on this computer forbids it, or your model cannot see)?
-   Do not work around it. Read the texts of the chosen pages instead (not the whole book): garbage, empty pages and
-   codes show there too, and can be redone as in step 3. Then skip step 4, put the book into the library unchecked, and begin the report with it: nobody has
-   compared the text with the pages, and what the user would have to allow for that.
-3. **A bad page: find out how far it goes, then redo those pages and only those.** Look at more pages until
-   you can name the first and the last bad one, or know it is the whole book. Redo them with any tool below,
-   put them in with `replace`, look at 12 of them again (all, when fewer), and go on until they are good.
-   There is no limit on the number of tries. Stop when every tool that works on this computer has been tried,
-   or when two changes of tool in a row made nothing better. Keep the best text, then
-   `python converter/page_check.py give-up <book> --pages LIST` empties the pages that are still not good and
-   says so in the text, so that no search finds garbage. If that would be the whole book, do not put it into
-   the library: offer the three ways for a scan.
-4. **Record**: `python converter/page_check.py record <book> --looked LIST --bad none`. It refuses while
-   something is left to do and says what.
-5. **Library**: `python converter/convert.py --resplit <OUTPUT_DIR> --out <CORPUS_DIR> --pdf-root <folder of the
+1. **Patient data, on this computer.** `python converter/patient_check.py "<the PDF>"` prints page numbers and kinds, never the text.
+   - Pages are named, or could not be checked: tell the user the numbers and the path of `look_yourself.html`. They open it; you do
+     not. They choose: leave these pages out, leave the whole file, or "I looked, there is nothing".
+   - A scan has no text to check. With an OCR engine set up and time to wait, let it read the scan first (it sends nothing), then run the
+     check again with `--text <its full_text.md>`.
+   - It always misses some (handwriting, faces, names without a label, cases told in sentences). Say so, and never say that a
+     file is free of patient data. From a hospital system, or the user is not sure: do not send it.
+2. **Convert**, unless `OUTPUT_DIR/<book>/full_text.md` is already there:
+   `python converter/convert.py "<the PDF>" --glossary-pairs`. "Almost no text was found" means a scan. A PDF whose text can be
+   selected is free and best: ask whether the user can get one.
+3. **Ask how to go on.** First: is it urgent?
+   - **Urgent**: online. `python converter/page_check.py look <book>` sends nothing and prints the cost; pass it on.
+   - **Not urgent**: run `python converter/pc_check.py --pages <N>` as well and put both next to each other: this computer (hours,
+     free, tables or not) and online (US$, estimated share of the weekly limit). For example: "600 pages. Your computer: about 2
+     hours, free. Online: about US$14 for typing out every page, by estimate 8-16% of a week on Pro." When they choose this computer and an engine is
+     installed, `python converter/pc_check.py --try "<the PDF>"` reads 3 pages and gives the real time. Always do that on a Mac.
+   - Either way, the look in step 4 sends every page. Working on this computer only means that the redoing stays here.
+   - The weekly shares are estimates; say so.
+   - **They do not want pages sent**: skip step 4, put the book into the library unchecked, and begin the report with it: nobody has compared the
+     text with the pages.
+4. **Page look.** `python converter/page_check.py look <book> --user-agreed`, with `--hold LIST` for the pages to leave out, or
+   `--no-patient-data` when the user looked at the named pages and says that there is nothing. It writes folders of 5 pages.
+   Give each folder to its own subagent on a cheap model that sees images (Claude Code: `model: haiku`), 3 to 6 at a time, with this and nothing else:
+   "Read `<folder>/PROMPT.md` and do what it says." Then run `look <book>` again, until it stops handing out folders. Do not put
+   folders together: ten pages at once and the same model misses a third of the wrong ones. No subagents? Do the folders
+   yourself, one page after the other, and say that it costs more.
+   The text of a held page is still in the book, and a later search would send it. Offer to empty it: `give-up <book> --pages LIST`.
+5. **Redo only the pages it calls wrong.** With an OCR engine on this computer: see the tools below. Without one, or when it is urgent:
+   `python converter/page_check.py retype <book>` writes folders of 10 page images; give each to a subagent on a careful model (Claude
+   Code: `model: sonnet`; Haiku left out a whole column once and wrote a page of text for a blank one), then run `retype <book>` again, which puts the text in.
+   Then `look <book>` once more: it hands out the redone pages only.
+   - `look at page N yourself`: the new text is much shorter than the old, or stands on a page without print. Compare it with the image.
+   - Pages wrong a second time are listed as in doubt. Try another tool, or compare them yourself and store the result: `settle <book> --pages LIST --as
+     good`, or `--as doubt` when it stays open. About one sound page in five is called wrong; `good` is a normal answer.
+   - A page that no tool can read: `give-up <book> --pages LIST` empties it and says so in the text, so that no search finds garbage. If that would be
+     the whole book, do not put it into the library.
+   - **A good page** has all running text, in reading order, no number differs, and at most 1 word (Chinese: 1 character) in 100 is wrong. Pictures, their inner
+     labels and page decoration do not count. Do not lower this to get done.
+6. `python converter/page_check.py status <book>` says `checked`. **Library**: `python converter/convert.py --resplit <OUTPUT_DIR> --out <CORPUS_DIR> --pdf-root <folder of the
    PDF> --book <book>`. Add `--force` when the book is already in there and its text changed, and
    `--split-config FILE` when a `_split_config.json` lies next to the PDF. `invalid` means that the chapter
    names or borders are not certain while the text is complete: fix it with a split config if the cause is plain
    (`docs/corpus-maintenance.md`), otherwise say so in the report. With `VAULT_SEARCH_DIR` set, run
    `python converter/post_convert.py --index` instead.
-6. **Report** in the user's language, short:
-   - how many pages the book has and how many you looked at (it is a sample: a few bad pages can be missed)
-   - pages in doubt or unreadable, or that there are none; if the old text layer was not used, say so
-   - what was sent to Anthropic (or your provider): the pages whose image you opened, and all text you read; if you
-     read the text of the whole book, say that
+7. **Report** in the user's language, short:
+   - how many pages the book has, how many were looked at, which were redone and with what
+   - pages in doubt, unreadable or left out, or that there are none; if the old text layer was not used, say so
+   - what was sent to Anthropic (or your provider): image and text of the looked-at pages, and all text you read; and what it cost by the printed estimate
+   - that a look finds most errors, not all: check doses and thresholds against the PDF. Labels inside figures and flowcharts are not read by any route
    - one example of how to ask this book a question
+
+**You cannot look at images here** (a rule or hook on this computer forbids it, or your model cannot see)? Do not work around it.
+With the user's yes, read the texts of the 20 pages that `pages <book>` picks instead (not the whole book): garbage, empty pages and codes show there too. Put the book into the
+library unchecked, and begin the report with it: nobody has compared the text with the pages, and what the user would have to allow for that.
+
+**The user wants less than every page**: `page_check.py pages <book>` picks 20, you compare them, `record <book> --looked LIST --bad none`
+stores it. When one is bad, look at more until you can name the first and the last bad one. It can miss scattered errors; say so.
 
 ### Tools for redoing pages
 
 Which one helps depends on the book; try, look, compare.
 
 - **A local OCR engine**, when `SURYA_VENV_PY` and `SURYA_ADAPTER` are set.
-  A local engine sends nothing while it recognises; what you open to check the result afterwards is sent.
+  It sends nothing while it recognises; the look afterwards does.
   `page_check.py pages <book> --pages LIST --pdf-only` writes `OUTPUT_DIR/_page_check/<book>/pdf/<book>_pages.pdf`;
   then, with the environment variable `OUTPUT_DIR` set to a new empty folder for this one command,
   `convert.py --batch-dir <that pdf folder> --force-surya` writes `<book>_pages/full_text.md` there.
+  `python converter/page_check.py replace <book> --pages 13-23 --from new.md --how "engine"` puts them in: `new.md`
+  has one `<!-- page N -->` line before each page, counted from 1 or with the listed numbers. All other pages stay
+  byte for byte as they were; the chapters are split again.
 - **Another engine** behind the same two variables: `docs/surya-adapter.md` lists three, one of them for
   computers without a graphics card.
 - **The converter's own switches**, for text that is right but out of order: `T2N_COLUMN_SORT=0`,
   `T2N_COLUMN_GUTTER_CHECK=0`, for OCR `T2N_OCR_GUTTER=1`. Convert into another folder and take only the bad pages.
-- **Yourself**: type out the page from its image. Exact, but every page is sent to the provider and counts
-  towards the 60.
+- **Online**: `retype`, see step 5. Any pages: `retype <book> --pages LIST`.
 - **A better PDF** of the same book from the user.
 
-`python converter/page_check.py replace <book> --pages 13-23 --from new.md --how "engine"` puts them in: `new.md`
-has one `<!-- page N -->` line before each page, counted from 1 or with the listed numbers. All other pages stay
-byte for byte as they were; the chapters are split again.
+### A scan, or a book whose text layer is useless throughout
 
-### A scan, or a book whose text layer is useless throughout, and no OCR engine
-
-Do not install anything yet. Say what it is and offer these in this order, with the numbers for this book, then
-wait for the answer:
+Do not install anything before the user said yes. In step 3 the choice is between:
 
 1. **A PDF whose text can be selected**, if the user can get one. Free, best quality.
-2. **OCR on this computer.** Without a graphics card: RapidOCR, about 320 MB, about 5 seconds a page on a
-   desktop with 12 threads, several times that on an old laptop; it reads lines of text, tables come out as loose lines.
-   The recognition itself sends nothing; what you open to check it afterwards is sent. With a graphics card see the table in `docs/ocr-ladder.md`.
-3. **You read the whole book from its images.** State the cost first: per 100 pages about 200,000 tokens in and
-   100,000 out, at least US$3 at the Claude Opus API list price of December 2026; on a subscription it counts
-   against the plan. All pages are sent to the provider.
-
-For 2, install the engine as in `docs/surya-adapter.md`, then `convert.py --batch-dir <folder with only this PDF>
---force --force-surya`, and go on with step 2 above. For 3, convert as in step 1 (it leaves empty pages), write
-the images in portions with `pages <book> --pages 1-20 --user-agreed`, and `replace` each portion.
+2. **This computer.** `pc_check.py` says which way fits. Without a graphics card: RapidOCR, about 320 MB, about 5 seconds a page on a
+   desktop with 12 threads, several times that on an old laptop; it reads lines of text, tables come out as loose lines and the look will call them wrong.
+   With an 8 GB NVIDIA card: PaddleOCR-VL 1.8, about 30 GB of disk, on Windows with WSL2 for the fast way. Install it as in `docs/surya-adapter.md`, then
+   `convert.py --batch-dir <folder with only this PDF> --force --force-surya`, and go on with step 4.
+3. **Online, every page typed out**: US$2.3 per 100 pages at the Claude Sonnet API list price of December 2026; on a subscription it counts
+   against the plan. Convert as in step 2 (it leaves empty pages) and start `look`: pages without text are not sent, they are listed as to redo at once. Go on with step 5.
 
 ### EPUB
 
-Convert it (`convert.py book.epub`), skip steps 2–4 (`status` prints `no pages to check`), go on with step 5.
+Convert it (`convert.py book.epub`), skip steps 3–5 (`status` prints `no pages to check`), go on with step 6. The patient
+check reads PDFs only: ask the user instead.
 
 ## Purpose
 

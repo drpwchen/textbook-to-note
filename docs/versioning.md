@@ -23,7 +23,8 @@ The flags, positional arguments and exit codes of:
   and their options
 - `converter/post_convert.py` (`t2n-post-convert`)
 - `converter/split_manifest.py --validate` (`t2n-split-validate`)
-- `converter/page_check.py` (`t2n-page-check`) and its exit codes; which pages it picks may change
+- `converter/page_check.py` (`t2n-page-check`) and its exit codes; which pages it picks, the size of its images and folders,
+  and the wording of the instructions for models may change
 - `figures/figure_remap.py extract` and `extract-page`
 
 Every command line refuses a Python older than 3.10 with one line and exit code 2.
@@ -94,7 +95,7 @@ only thing on stdout; exit 0 = pass, 1 = fail, 2 = escalate.
   own.
 - **Wording of log lines,** progress output, report text and warning comments. Parse the
   markers and JSON listed above, not prose.
-- **Helper scripts** not listed under *Command lines* (`chapter_check.py`, `triage_report.py`,
+- **Helper scripts** not listed under *Command lines* (`patient_check.py`, `pc_check.py`, `chapter_check.py`, `triage_report.py`,
   `reading_order_check.py`, `strip_fake_tables.py`, `scan_table_pass.py`,
   `expand_ligatures.py`, `rename_books.py`, `scan_fix_negatives.py`, the `citations/` and
   `figures/` helpers): their flags may change in a minor version, with a CHANGELOG entry.

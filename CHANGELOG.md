@@ -10,19 +10,37 @@ project used loose semantic versioning; from 1.0.0 it follows Semantic Versionin
 what is covered, and why a change to default output is a minor version, is in
 [`docs/versioning.md`](docs/versioning.md).
 
-## [Unreleased] — Signs that vanished from the text, and the page a chapter opens on
+## [Unreleased] — Every page looked at, signs that vanished from the text, and the page a chapter opens on
 
 **Existing corpora change** for two groups of books, neither visible when you read the text. Books whose
 publisher uses symbol fonts: convert them again, re-run `--resplit`, rebuild the search index. Books split
 by heading patterns: re-run `--resplit --force`, rebuild the index.
 
 ### Added
+- **The page look: every page is compared with its image, and only wrong pages are done again.** Until now an agent looked at a
+  sample of about 20 pages. `page_check.py look` first prints the cost and sends nothing before you agreed, then writes folders of
+  5 pages for a cheap model; `retype` does the same with the wrong pages for a careful model, and `settle` stores what somebody decided who compared a
+  page. On real pages Claude Haiku 5.5 called 39 of 42 wrong pages wrong and pointed at 75 of 81 lost or turned signs and directions, for
+  about US$1 per 600 pages at list prices; Claude Sonnet 5.6 typed out 53 pages with 391 of 393 test items right. It is a strong filter, not a
+  guarantee, and labels inside figures are not read. How it was measured, and what it costs: `docs/ocr-ladder.md`.
+- **A check for patient data that runs before any page is sent** (`converter/patient_check.py`): chart and ID numbers, birth dates, name
+  fields, phone numbers. It runs on your computer and prints page numbers only. Pages can be held back (`look --hold`). It always misses some and is no clearance.
+- **What can this computer do?** `converter/pc_check.py` says whether the graphics card or the processor can do the text recognition and how long a book
+  takes; `--try` measures it on 3 pages of your book.
+- **New text for a page is tested**: `replace` and `retype` name pages that came back much shorter than before, and text on pages without print.
 - **Opt-in checks for OCR engines that invent text**: `T2N_OCR_PAGE_GUARD=1` withholds text for a page without ink and
   cuts passages the engine repeats over and over; `T2N_OCR_FIGURE_NOTES=1` marks pages whose figures hold labels that
   were not read. A blank page with show-through had come back from PaddleOCR-VL 1.8 as 3,444 invented characters and
   counted as a good page. See `docs/surya-adapter.md`.
 - **An interrupted OCR run continues where it stopped** with `T2N_OCR_RESUME=1`, and `T2N_OCR_BATCH_PAGES` sets how many
   pages one engine start reads (default 20).
+
+### Changed
+- **The order for one book**: patient data, convert, "is it urgent?", this computer or online with time and cost side by side, the page look, wrong pages again.
+  Typing pages out online is now a choice with a price, no longer the last resort. The skill, `AGENTS.md`, `docs/ocr-ladder.md` and both READMEs say so,
+  including what leaves your computer: with your yes, the image and text of every page.
+- Page images of `page_check.py` are as large as a Claude model takes them in (2,576 px instead of 1,100), and the stated use is about 7,000 tokens a page
+  instead of 2,000. A lost "not" was found on 21 of 24 pages instead of 16.
 
 ### Fixed
 - **`<`, `>`, `≤`, `≥`, `±`, `−`, `×` and `=` no longer disappear from born-digital books.** Some publisher

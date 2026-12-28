@@ -96,7 +96,7 @@ a `full_text.md`, with:
 This step costs 0 LLM tokens — it is pure Python (`fitz` / `pdfplumber` /
 `pandoc` for EPUB). Books that trip one of two cheap checks (scans, some broken
 fonts) go up the OCR ladder as a whole. The checks cannot tell whether the text is what is
-printed: an agent compares about 20 pages with their images afterwards — see `docs/ocr-ladder.md`.
+printed: with the user's yes, a cheap model compares every page with its image afterwards, and only wrong pages are done again — see `docs/ocr-ladder.md`.
 
 Output lives in a flat markdown corpus, one folder per book:
 
@@ -194,4 +194,4 @@ that "looks" readable but isn't, a caption region that "looks" matched but
 crops the wrong raster. Putting a deterministic, 0-token check ahead of every
 fallback means that, for extraction, the AI agent only pays for vision tokens on
 the small residual of cases that genuinely need judgment. Checking a book comes on
-top: the agent opens about 20 page images of every book, and more when it finds bad ones.
+top: with the user's yes, a cheap model sees every page image once, and wrong pages again.
