@@ -13,8 +13,10 @@ what is covered, and why a change to default output is a minor version, is in
 ## [1.2.0] — 2026-12-28 — Every page looked at, signs that vanished from the text, and the page a chapter opens on
 
 **Existing corpora change** for two groups of books, neither visible when you read the text. Books whose
-publisher uses symbol fonts: convert them again, re-run `--resplit`, rebuild the search index. Books split
-by heading patterns: re-run `--resplit --force`, rebuild the index.
+publisher uses symbol fonts: convert them again (with `--batch-dir`, add `--force`), re-run `--resplit --force`,
+rebuild the search index; if you cannot tell whether a book is one of them, do this for it too. Books split
+by heading patterns: re-run `--resplit --force`, rebuild the index. Without `--force`, `--resplit` skips every
+book that is already in the library.
 
 ### Added
 - **The page look: every page is compared with its image, and only wrong pages are done again.** Until now an agent looked at a
@@ -40,7 +42,7 @@ by heading patterns: re-run `--resplit --force`, rebuild the index.
 - **The order for one book**: patient data, convert, "is it urgent?", this computer or online with time and cost side by side, the page look, wrong pages again.
   Typing pages out online is now a choice with a price, no longer the last resort. The skill, `AGENTS.md`, `docs/ocr-ladder.md` and both READMEs say so,
   including what leaves your computer: with your yes, the image and text of every page.
-- Page images of `page_check.py` are as large as a Claude model takes them in (2,576 px instead of 1,100), and the stated use is about 7,000 tokens a page
+- Page images of `page_check.py` are as large as a Claude model takes them in (long edge up to 2,576 px, about 2,200 for a book page, instead of 1,100), and the stated use is about 7,000 tokens a page
   instead of 2,000. A lost "not" was found on 21 of 24 pages instead of 16.
 
 ### Fixed
