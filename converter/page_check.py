@@ -6,7 +6,7 @@ can see (an AI agent, or you) has to look. This script hands out the pages, keep
 replaces single pages; it never judges a page and never calls a model or the network.
 
 Usage (<book> is a folder name under OUTPUT_DIR; page lists look like 3,10-12):
-    python page_check.py look <book> [--hold LIST] [--no-patient-data] [--user-agreed] [--batches N]
+    python page_check.py look <book> [--kind book|other] [--hold LIST] [--no-patient-data] [--user-agreed] [--batches N]
     python page_check.py retype <book> [--pages LIST] [--batches N] [--how "model name"]
     python page_check.py settle <book> --pages LIST --as good|doubt
     python page_check.py pages <book> [--pages LIST] [--seed N] [--pdf-only] [--user-agreed]
@@ -16,10 +16,11 @@ Usage (<book> is a folder name under OUTPUT_DIR; page lists look like 3,10-12):
     python page_check.py give-up <book> --pages LIST
 
 The page look: every page once, by a cheap model, then only the pages with errors typed out again.
-`look` first checks for patient data on this computer and prints what sending the pages costs; nothing is
-handed out before --user-agreed. Then each call collects the answers that are there and writes the next
-folders OUTPUT_DIR/_page_check/<book>/look_NN/ (5 pages each, with a PROMPT.md). Pages called wrong are
-redone with `retype` (folders type_NN/, 10 pages each, for a model) or with a local engine and `replace`;
+`look` first prints what sending the pages costs; nothing is handed out before --user-agreed. Slides, handouts, own
+scans and files nobody can place are checked for patient data on this computer before that; a published book is not. Then each call collects the answers that are there and writes the next
+folders OUTPUT_DIR/_page_check/<book>/look_NN/ (about 5 ordinary pages, fewer with much
+text, more with little; a page whose print would be too small is cut into parts; with a PROMPT.md). Pages called wrong are
+redone with `retype` (folders type_NN/, up to 10 pages, for a model) or with a local engine and `replace`;
 `look` then hands them out once more. Call it until it prints `checked`.
 
 A smaller check: `pages`, `record`. `pages` writes OUTPUT_DIR/_page_check/<book>/page_NNNN.png + .txt and pdf/<book>_pages.pdf.
@@ -75,12 +76,26 @@ IMAGE_TOKENS = 4784           # patches of 28 px: the most a Claude model takes 
                               # found on 16 of 24 pages, at this size on 21
 TOKENS_PER_PAGE = 7000        # to look at one page: image, text and instruction
 TOKENS_TYPED = 1300           # to type one page out, output tokens
-LOOK_PAGES = 5                # pages per folder of `look`. Ten handed to a cheap model at once: wrong pages found
-                              # 26 of 42, one by one with the instruction on each and 5 a folder: 39 of 42
-TYPE_PAGES = 10               # pages per folder of `retype`
+# How many pages go into one folder. Load: Chinese characters, and a quarter of all other characters, about one token
+# each. The middle page of 2,252 from 450 medical books has 1,070.
+LOOK_LOAD = 5500              # per folder of `look`: 5 ordinary pages. Ten handed to a cheap model at once: wrong pages
+                              # found 26 of 42, one by one with the instruction on each and 5 a folder: 39 of 42
+LOOK_PAGES = 7                # and at most. The same pages by this rule, most of them 7 a folder: 38 of 42
+TYPE_LOAD, TYPE_PAGES = 11000, 10    # the same for `retype`: 10 ordinary pages, never more
+LOAD_UNKNOWN = 1070           # a page without text of its own (a scan before OCR)
+# How large the print is on the image: the height of a line of print in px, about 0.76 of the type size.
+LINE_MIN = 16                 # below this the page is cut into parts. From 17 px on errors were found as well as on
+                              # larger print (24 of 25 up to 18 px); at about 11 px a lost "not" on 16 of 24 pages.
+                              # Of 700 book pages 5 are below
+LINE_GOOD = 18                # px a line has to reach on the parts
+MOST_PARTS = 9
+OVERLAP = 0.06                # of a part, on each side: a line on the cut is whole on one of the two
 SHORTER = 0.7                 # new text below this share of the old: a column may be missing
 SHORTER_MIN = 300             # characters the old text needs for that
-US_LOOK, US_TYPE = 0.0016, 0.023    # per page: Haiku 5.5 looks, Sonnet 5.6 types; list prices, December 2026
+US_LOOK, US_LOOK_LOAD, US_LOOK_PART = 0.00146, 0.0000002, 0.0006    # Haiku 5.5: a page, its load, each part of a page
+US_TYPE, US_TYPE_LOAD, US_TYPE_PART = 0.0112, 0.000017, 0.012       # Sonnet 5.6; list prices, December 2026. Measured:
+US_SEEN = 0.0016, 0.023       # US$ per page looked at and typed out, at a load of 690
+SAMPLE = 24                   # pages measured for the cost
 PLAN_LOOK, PLAN_TYPE = (0.1, 0.6), (1.4, 2.6)   # ESTIMATE: % of a Pro plan's weekly limit per 100 pages
 
 MARKER = re.compile(r"^[ \t]*<!-- page (\d+) -->[ \t]*\r?\n?", re.M)
@@ -178,10 +193,12 @@ class Book:
         except (OSError, ValueError):
             r = {}
         # look: page -> the answer and the text it was given for; settled: what somebody decided about it;
-        # held: pages the user does not want sent (outlives a re-conversion, too)
+        # held: pages the user does not want sent, kind: "book" or "other", what the user said it is (both outlive
+        # a re-conversion, too)
         fresh = {"text": self.sha, "checked": None, "looked": [], "bad": [], "redone": {},
                  "given_up": [], "images": r.get("images", 0), "images_checked": r.get("images_checked", 0),
-                 "agreed": False, "queue": [], "look": {}, "settled": {}, "odd": {}, "longest": {}, "held": r.get("held", [])}
+                 "agreed": False, "queue": [], "look": {}, "settled": {}, "odd": {}, "longest": {}, "held": r.get("held", []),
+                 "kind": r.get("kind")}
         return {**fresh, **r} if r.get("text") == self.sha else fresh
 
     def save(self, rec: dict) -> None:
@@ -234,7 +251,7 @@ def clear_look(work: Path) -> None:
 
 def clear_files(work: Path) -> None:
     """Remove what `pages` wrote there earlier, and nothing an agent put next to it."""
-    for f in [*work.glob("page_*.png"), *work.glob("page_*.txt"), *work.glob("pdf/*_pages.pdf")]:
+    for f in [*work.glob("page_*.png"), *work.glob("part_*.png"), *work.glob("page_*.txt"), *work.glob("pdf/*_pages.pdf")]:
         patiently(f.unlink)
 
 
@@ -310,13 +327,86 @@ def key(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
 
-def picture(page) -> "pymupdf.Pixmap":
-    """The page as large as a model takes it in."""
-    w, h = page.rect.width, page.rect.height
+def zoom_for(w: float, h: float) -> float:
+    """As large as a model takes in an image of this shape."""
     zoom = LONG_EDGE / max(w, h)
     while math.ceil(int(w * zoom) / 28) * math.ceil(int(h * zoom) / 28) > IMAGE_TOKENS:
         zoom *= 0.99
-    return page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), alpha=False)
+    return zoom
+
+
+def picture(page, clip=None) -> "pymupdf.Pixmap":
+    """The page, or the part of it inside `clip`, as large as a model takes it in."""
+    box = clip or page.rect
+    zoom = zoom_for(box.width, box.height)
+    return page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), clip=clip, alpha=False)
+
+
+def line_height(pix) -> float | None:
+    """Height in px of the usual line of print on an image, None when there are next to no lines. Measured on the
+    image, because a scan has no type sizes and the size of the sheet says nothing: 16 strips side by side, so that
+    columns do not blur each other, and in each the height of every run of rows with ink."""
+    import numpy as np
+    a = np.frombuffer(pix.samples, np.uint8).reshape(pix.height, pix.stride)[:, :pix.width * pix.n]
+    a = a.reshape(pix.height, pix.width, pix.n).mean(axis=2)
+    paper = np.percentile(a, 90)
+    ink = np.abs(a - paper) > 0.3 * max(paper, 255 - paper)
+    runs = []
+    for strip in np.array_split(ink, 16, axis=1):
+        rows = np.concatenate([[0], strip.any(axis=1).astype(np.int8), [0]])
+        edges = np.flatnonzero(np.diff(rows))
+        for a0, a1 in zip(edges[::2], edges[1::2]):
+            if a1 - a0 >= 4 and strip[a0:a1].mean() >= 0.05:     # less: dust, dotted lines
+                runs.append(a1 - a0)
+    return float(statistics.median(runs)) if len(runs) > 10 else None
+
+
+def grid(w: float, h: float, line: float | None) -> tuple[int, int]:
+    """(rows, columns) a page is cut into so that its print is large enough; (1, 1) leaves it whole."""
+    if line is None or line >= LINE_MIN:
+        return 1, 1
+    side = 1 + 2 * OVERLAP
+    gain = lambda r, c: zoom_for(min(w, w / c * side), min(h, h / r * side)) / zoom_for(w, h)
+    shapes = [(r, c) for r in range(1, MOST_PARTS + 1) for c in range(1, MOST_PARTS + 1) if 1 < r * c <= MOST_PARTS]
+    enough = [s for s in shapes if gain(*s) * line >= LINE_GOOD]
+    if enough:
+        fewest = min(r * c for r, c in enough)
+        return max((s for s in enough if s[0] * s[1] == fewest), key=lambda s: gain(*s))
+    return max(shapes, key=lambda s: gain(*s))
+
+
+def cut(page, line: float | None) -> list:
+    """The parts of a page as rectangles, left to right and top to bottom; [] when it stays whole."""
+    rows, cols = grid(page.rect.width, page.rect.height, line)
+    if rows * cols == 1:
+        return []
+    x0, y0, w, h = page.rect.x0, page.rect.y0, page.rect.width / cols, page.rect.height / rows
+    return [pymupdf.Rect(x0 + (c - OVERLAP) * w, y0 + (r - OVERLAP) * h,
+                         x0 + (c + 1 + OVERLAP) * w, y0 + (r + 1 + OVERLAP) * h) & page.rect
+            for r in range(rows) for c in range(cols)]
+
+
+def load(text: str) -> float:
+    """How much there is to read on a page, in about tokens. Chinese text has more in the same number of characters."""
+    letters = re.sub(r"\s", "", text)
+    wide = len(re.findall(r"[\u3000-\u9fff\uf900-\ufaff\uff00-\uffef]", letters))
+    return wide + (len(letters) - wide) / 4
+
+
+def next_batch(pages: list[int], weigh, kind: str) -> list[int]:
+    """The first pages of `pages` that make one folder. `weigh(page)` gives (load, number of parts); it is asked only
+    as far as needed. A page in parts is alone: it is several images already."""
+    limit, most = (LOOK_LOAD, LOOK_PAGES) if kind == "look" else (TYPE_LOAD, TYPE_PAGES)
+    part, total = [], 0
+    for p in pages[:most]:
+        size, parts = weigh(p)
+        if part and (parts or total + size > limit):
+            break
+        part.append(p)
+        total += size
+        if parts:
+            break
+    return part
 
 
 def no_print(page) -> bool:
@@ -429,7 +519,7 @@ def take_answers(book: Book, rec: dict) -> None:
                     patiently(answer.unlink)
                     continue
                 rec["look"][str(int(n))] = {"key": key(book.shown(int(n))), "verdict": a["verdict"], "errors": errors[:8]}
-            for g in (f, answer, d / f"page_{n}.jpg"):
+            for g in (f, answer, d / f"page_{n}.jpg", *d.glob(f"part_{n}_*.jpg")):
                 if g.is_file():
                     patiently(g.unlink)
         if not list(d.glob("page_*.txt")):
@@ -439,7 +529,7 @@ def take_answers(book: Book, rec: dict) -> None:
 
 def drop(folder: Path) -> None:
     """A finished folder. What an agent left in it besides our files stays."""
-    for f in [folder / "PROMPT.md", folder / "new.md", *folder.glob("page_*.jpg")]:
+    for f in [folder / "PROMPT.md", folder / "new.md", *folder.glob("page_*.jpg"), *folder.glob("part_*.jpg")]:
         if f.is_file():
             patiently(f.unlink)
     if not any(folder.iterdir()):
@@ -450,7 +540,7 @@ def write_prompt(folder: Path) -> None:
     pages = sorted(int(f.stem[5:]) for f in folder.glob("page_*.jpg"))
     if pages:
         write(folder / "PROMPT.md", (page_prompts.look_batch if folder.name.startswith("look_")
-                                     else page_prompts.type_batch)(pages))
+                                     else page_prompts.type_batch)(pages, bool(list(folder.glob("part_*.jpg")))))
 
 
 def take_back(book: Book, rec: dict, pages, *kinds) -> None:
@@ -459,27 +549,40 @@ def take_back(book: Book, rec: dict, pages, *kinds) -> None:
     for kind in kinds:
         for d in book.work.glob(f"{kind}_*"):
             for p in pages:
-                for f in (d / f"page_{p:04d}.jpg", d / f"page_{p:04d}.txt"):
+                for f in (d / f"page_{p:04d}.jpg", d / f"page_{p:04d}.txt", *d.glob(f"part_{p:04d}_*.jpg")):
                     if f.is_file():
                         patiently(f.unlink)
             write_prompt(d)
 
 
-def hand_out(book: Book, doc, rec: dict, kind: str, pages: list[int], size: int, most: int) -> list[Path]:
+def hand_out(book: Book, doc, rec: dict, kind: str, pages: list[int], most: int) -> list[Path]:
     """Write folders for `pages` until `most` are waiting; the folders that wait, oldest first."""
     waiting = {d: [int(f.stem[5:]) for f in d.glob("page_*.jpg")] for d in sorted(book.work.glob(f"{kind}_*"))}
     todo = [p for p in pages if p not in {q for ps in waiting.values() for q in ps}]
     last = max([int(d.name.rpartition("_")[2]) for d in waiting] or [0])
     waiting = {d: ps for d, ps in waiting.items() if ps}
+    seen = {}       # page -> (image, parts): measured once, also when it goes into the next folder
+
+    def weigh(p):
+        if p not in seen:
+            image = picture(doc[p - 1])
+            seen[p] = image, cut(doc[p - 1], line_height(image))
+        text = book.shown(p)
+        return load(text) or LOAD_UNKNOWN, len(seen[p][1])
+
     while todo and len(waiting) < most:
-        part, todo = todo[:size], todo[size:]
+        part = next_batch(todo, weigh, kind)
+        todo = todo[len(part):]
         last += 1
         d = book.work / f"{kind}_{last:03d}"
         d.mkdir(parents=True, exist_ok=True)
         for p in part:
             if kind == "look":
                 write(d / f"page_{p:04d}.txt", page_prompts.look_page(book.shown(p)))
-            (d / f"page_{p:04d}.jpg").write_bytes(picture(doc[p - 1]).tobytes("jpeg", jpg_quality=90))
+            image, parts = seen.pop(p)
+            (d / f"page_{p:04d}.jpg").write_bytes(image.tobytes("jpeg", jpg_quality=90))
+            for i, box in enumerate(parts, 1):
+                (d / f"part_{p:04d}_{i}.jpg").write_bytes(picture(doc[p - 1], box).tobytes("jpeg", jpg_quality=90))
         write_prompt(d)
         rec["images"] += len(part)
         waiting[d] = part
@@ -489,46 +592,68 @@ def hand_out(book: Book, doc, rec: dict, kind: str, pages: list[int], size: int,
     return list(waiting)
 
 
-def quote(n: int) -> str:
-    def share(per_100, pages):
+def quote(book: Book, doc, pages: list[int]) -> str:
+    """What this book costs. The text is counted on every page; how many pages have to be cut into parts comes from a
+    sample, because every one of them has to be rendered for that."""
+    n = len(pages)
+    texts = {p: load(book.shown(p)) for p in pages}
+    some = pages[::math.ceil(n / SAMPLE)] if pages else []
+    parts = [len(cut(doc[p - 1], line_height(picture(doc[p - 1])))) for p in some]
+    images = sum(parts) / max(len(parts), 1) * n
+    us_look = n * US_LOOK + sum(texts.values()) * US_LOOK_LOAD + images * US_LOOK_PART
+    us_type = n * US_TYPE + sum(v or LOAD_UNKNOWN for v in texts.values()) * US_TYPE_LOAD + images * US_TYPE_PART
+
+    def share(per_100, us, us_seen):
         plans = []
         for name, by in (("Pro", 1), ("Max", 5), ("Ultra", 10)):
-            low, high = (x * pages / 100 / by for x in per_100)
+            low, high = (x * us / us_seen / 100 / by for x in per_100)
             plans.append(f"{name} {low:.1f}-{high:.1f}%" if low >= 0.05 else f"{name} up to {max(high, 0.1):.1f}%")
         return ", ".join(plans)
-    third = math.ceil(n * 0.3)
-    return (f"cost for {n} pages, at the API list prices of December 2026:\n"
-            f"  a cheap model (Claude Haiku) looks at every page: about US${n * US_LOOK:.2f}\n"
-            f"  Claude Sonnet types out wrong pages: about US${third * US_TYPE:.2f} for 3 in 10 pages, "
-            f"US${n * US_TYPE:.2f} if it is every page; nothing with an OCR engine on this computer\n"
-            f"on a subscription there is no bill; it uses up part of the weekly limit. ESTIMATE, not published by Anthropic:\n"
-            f"  looking: {share(PLAN_LOOK, n)}\n"
-            f"  typing out every page: {share(PLAN_TYPE, n)}\n"
+    large = sum(map(bool, parts))
+    return (f"cost for {n} pages of this size and with this much text, at the API list prices of December 2026:\n"
+            f"  a cheap model (Claude Haiku) looks at every page: about US${us_look:.2f}\n"
+            f"  Claude Sonnet types out wrong pages: about US${us_type * 0.3:.2f} for 3 in 10 pages, "
+            f"US${us_type:.2f} if it is every page; nothing with an OCR engine on this computer\n"
+            + (f"  large pages or small print: {large} of {len(some)} pages tried have to be sent in parts as well (counted in)\n"
+               if large else "")
+            + f"on a subscription there is no bill; it uses up part of the weekly limit. ESTIMATE, not published by Anthropic:\n"
+            f"  looking: {share(PLAN_LOOK, us_look, US_SEEN[0])}\n"
+            f"  typing out every page: {share(PLAN_TYPE, us_type, US_SEEN[1])}\n"
             f"sent to the model provider: the image and the text of every page that is looked at or typed out")
 
 
 def agree(book: Book, doc, rec: dict, a) -> None:
-    """Patient data first, then the cost. Stops unless both questions have an answer."""
+    """Patient data first, unless it is a published book, then the cost. Stops unless every question has an answer."""
     pages = [p for p in book.spans if p not in rec["held"]]
+    why = "the user says so" if rec["kind"] == "book" else None if rec["kind"] else patient_check.published(doc)
+    if why:
+        print(f"a published book ({why}): not searched for patient data" + ("" if rec["kind"] else patient_check.NOT_A_BOOK))
+        found, unread = {}, []
+    else:
+        found, unread = patient_findings(book, doc, pages)
+    print(quote(book, doc, pages))
+    ask, doubt = [], (found or unread) and not a.no_patient_data
+    if doubt:
+        ask.append("the pages named above: leave them out (--hold LIST), or has the user looked at them and says that "
+                   "they hold no patient data (--no-patient-data)? Or is it a published book (--kind book)?")
+    if not a.user_agreed:
+        ask.append("may the pages be sent, at this cost (--user-agreed)?")
+    if ask:
+        book.save(rec)
+        raise Stop("nothing was handed out. Ask the user, once, about all of it: " + " And: ".join(ask)
+                   + " · 還沒送出任何一頁。請先問使用者：" + "、".join(["有疑慮的頁要不要送"] * bool(doubt) + ["這個花費可不可以"] * (not a.user_agreed)) + "。", 3)
+    rec["agreed"] = True
+    book.save(rec)
+
+
+def patient_findings(book: Book, doc, pages) -> tuple[dict, list]:
     found, unread = patient_check.check(doc, {p: book.page(p) for p in book.spans})
     found = {p: k for p, k in found.items() if p in pages}
     unread = [p for p in unread if p in pages]
     print("patient data, checked on this computer, nothing was sent yet:")
     print(patient_check.report(found, unread, show))
     print(patient_check.MISSES)
-    print(quote(len(pages)))
-    ask = []
-    if (found or unread) and not a.no_patient_data:
-        ask.append("the pages named above: leave them out (--hold LIST), or has the user looked at them and says that "
-                   "they hold no patient data (--no-patient-data)?")
-    if not a.user_agreed:
-        ask.append("may the pages be sent, at this cost (--user-agreed)?")
-    if ask:
-        book.save(rec)
-        raise Stop("nothing was handed out. Ask the user, once, about all of it: " + " And: ".join(ask)
-                   + " · 還沒送出任何一頁。請先問使用者：有疑慮的頁要不要送、這個花費可不可以。", 3)
-    rec["agreed"] = True
-    book.save(rec)
+    return found, unread
 
 
 def cmd_look(a) -> int:
@@ -537,6 +662,11 @@ def cmd_look(a) -> int:
         print("no pages to check (EPUB)")
         return 0
     rec, pdf = book.record(), book.pdf()
+    if a.kind:
+        if a.kind == "other" != rec["kind"]:
+            rec["agreed"] = False             # the search for patient data was not part of the question
+        rec["kind"] = a.kind
+        book.save(rec)
     if a.hold == "none":
         rec.update(held=[], agreed=False)     # these pages were not part of the question
     elif a.hold:
@@ -561,7 +691,7 @@ def cmd_look(a) -> int:
                 rec["look"][str(p)] = {"key": key(""), "verdict": "redo", "errors": []}
         now = Progress(book, rec)
         if now.to_look:
-            hand_out(book, doc, rec, "look", now.to_look, LOOK_PAGES, a.batches)
+            hand_out(book, doc, rec, "look", now.to_look, a.batches)
             print(f"to look at: {len(now.to_look)} of {len(book.spans)} pages. Give each waiting folder to a cheap model "
                   f"that sees images (its PROMPT.md says what to do), then run `look` again")
     if now.to_redo:
@@ -610,7 +740,7 @@ def cmd_retype(a) -> int:
     with pymupdf.open(pdf) as doc:
         if pages and pages[-1] > doc.page_count:
             raise Stop(f"{pdf} has {doc.page_count} pages, the text has {len(book.spans)}")
-        waiting = hand_out(book, doc, rec, "type", pages, TYPE_PAGES, a.batches)
+        waiting = hand_out(book, doc, rec, "type", pages, a.batches)
     if waiting:
         print("Give each waiting folder to a careful model that sees images (its PROMPT.md says what to do), then run "
               "`retype <book>` again, without --pages")
@@ -671,7 +801,10 @@ def cmd_pages(a) -> int:
             part.save(work / "pdf" / f"{book.name}_pages.pdf")
         if not a.pdf_only:
             for p in pages:
-                picture(doc[p - 1]).save(work / f"page_{p:04d}.png")
+                image = picture(doc[p - 1])
+                image.save(work / f"page_{p:04d}.png")
+                for i, box in enumerate(cut(doc[p - 1], line_height(image)), 1):
+                    picture(doc[p - 1], box).save(work / f"part_{p:04d}_{i}.png")
                 write(work / f"page_{p:04d}.txt", one_newline(book.page(p)).strip() + "\n")
             rec["images"] += len(pages)
             book.save(rec)
@@ -823,15 +956,17 @@ def main():
         p.set_defaults(fn=fn)
         return p
 
-    p = command("look", cmd_look, "every page once: patient data and cost first, then folders for a cheap model")
+    p = command("look", cmd_look, "every page once: the cost first, then folders for a cheap model")
+    p.add_argument("--kind", choices=("book", "other"), help="book: published, not searched for patient data; other: "
+                   "slides, a handout, an own scan, a file from a hospital (default: found out, and searched when in doubt)")
     p.add_argument("--hold", metavar="LIST", help="pages the user does not want sent")
     p.add_argument("--no-patient-data", action="store_true",
                    help="the user looked at the pages named by the check: they hold no patient data")
     p.add_argument("--user-agreed", action="store_true", help="the user agreed to send the pages at the stated cost")
-    p.add_argument("--batches", type=int, default=6, metavar="N", help=f"folders of {LOOK_PAGES} pages to have waiting (default 6)")
+    p.add_argument("--batches", type=int, default=6, metavar="N", help="folders to have waiting (default 6)")
     p = command("retype", cmd_retype, "folders of page images for a model to type out, and its results into the text")
     p.add_argument("--pages", metavar="LIST", help="default: the pages `look` found wrong")
-    p.add_argument("--batches", type=int, default=3, metavar="N", help=f"folders of {TYPE_PAGES} pages to have waiting (default 3)")
+    p.add_argument("--batches", type=int, default=3, metavar="N", help="folders to have waiting (default 3)")
     p.add_argument("--how", default="typed from the page image by an AI model", help="what produces the new text")
     p = command("settle", cmd_settle, "somebody compared these pages: their text is good, or stays in doubt")
     p.add_argument("--pages", metavar="LIST", required=True)

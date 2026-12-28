@@ -6,7 +6,7 @@ price in front of them. Everything a model looks at or types out is sent to its 
 
 ## The order for one book
 
-1. **Patient data**: `converter/patient_check.py` names pages that look like it. Runs on the computer; nothing has been sent yet. It always misses some.
+1. **Only for slides, handouts, own scans, files from a hospital, or when nobody can tell**: `converter/patient_check.py` names pages that look like patient data. Runs on the computer; nothing has been sent yet. It always misses some. A published book holds none and skips this step.
 2. **Convert** with the text layer of the PDF. Free, sends nothing.
 3. **Urgent?** Yes: online, price first. No: `converter/pc_check.py` says what this computer can do, and both ways are put next to each other.
 4. **Look**: with the user's yes a cheap model compares every page with its image (`page_check.py look`).
@@ -17,20 +17,43 @@ The steps for an agent are in "One sentence: a PDF into the library" of [`skills
 ### What a look finds
 
 Measured on 28 December 2026 with real pages of medical books in English and Chinese: as extracted, as repaired, and with one planted error each. Claude Haiku 5.5,
-folders of 5 pages, one answer per page, the instruction of `converter/page_prompts.py` with every page:
+folders made by the rule below (most of these pages have little text, so 7 to a folder), one answer per page, the instruction of `converter/page_prompts.py` with every page:
 
 | | found |
 |---|---|
-| pages with real errors, called wrong | 39 of 42 |
-| of these, pages with many errors | 22 of 22 |
+| pages with real errors, called wrong | 38 of 42 |
+| of these, pages with many errors | 21 of 22 |
 | a sign or a direction lost or turned, pointed at | 75 of 81 |
-| a table fallen apart into loose lines, called wrong | 35 of 36 |
-| sound pages called wrong | 7 of 30 (some of them had an error the test did not know) |
+| a table fallen apart into loose lines, called wrong | 36 of 37 |
+| sound pages called wrong | 8 of 30 (some of them had an error the test did not know) |
 
+- Always 5 to a folder, the same pages gave 39 of 42, 22 of 22, 75 of 81, 35 of 36 and 7 of 30: no difference that this many pages can show.
 - **Keep the folders small.** Ten pages handed over at once with one answer at the end: 26 of 42 wrong pages, 17 of 37 tables.
-- **Keep the images large.** At 1,100 px a lost "not" was found on 16 of 24 pages, at full size (2,576 px) on 21.
+- **Keep the images large.** At 1,100 px a lost "not" was found on 16 of 24 pages, at full size (long edge up to 2,576 px) on 21.
 - The same page looked at twice can get two answers. It is a strong filter, not a guarantee.
 - Measured through the API with an agent's order of steps. Slides, handwriting and other models were not tested.
+
+**How many pages go into a folder** depends on the pages (`next_batch` in `converter/page_check.py`):
+
+| page | to look at | to type out |
+|---|---|---|
+| ordinary (about 4,300 letters or 1,070 Chinese characters) | 5 | 10 |
+| little text, small book with large type | up to 7 | 10 |
+| two columns of small type | 2-4 | 5-7 |
+| print lower than 16 px on the image of the whole page: a spread, a large sheet | alone, with 2 to 9 enlarged parts | the same |
+
+What counts is the height of the print on the image, not the size of the sheet: a large sheet with large type stays whole. Of 700 pages from medical books, 5 were cut,
+and a folder held 4.4 pages on average. Pages with one planted error each, made from born-digital books:
+
+| | wrong pages called wrong | the error pointed at | sound pages called wrong |
+|---|---|---|---|
+| two columns of small type | 29 of 31 | 27 of 31 | 7 of 17 |
+| spread, with parts | 27 of 28 | 27 of 28 | 3 of 11 |
+| spread, one image only | 26 of 28 | 26 of 28 | 2 of 11 |
+| four pages on one sheet, with parts | 20 of 21 | 19 of 21 | 2 of 7 |
+| four pages on one sheet, one image only | 20 of 21 | 19 of 21 | 4 of 7 |
+
+On these clean pages (print 10 to 15 px high) the parts made no difference that can be shown. They stay as a precaution for blurred scans and smaller print, which were not tested.
 
 Typing out 53 pages, 10 to a folder: Claude Sonnet 5.6 got 391 of 393 test items right, PaddleOCR-VL 1.8 on an 8 GB card 390. Haiku got 386, left out
 a column once and wrote a text for a blank page, so it only looks. **No route reads the labels inside figures and flowcharts.** A test in the program names pages
@@ -38,22 +61,22 @@ whose new text is much shorter than the old, and text on pages without print.
 
 ### What it costs
 
-API list prices of December 2026, US$:
+API list prices of December 2026, US$, for ordinary pages. More text costs more, above all to type out; `look` prints the numbers for your book:
 
 | | look at every page (Haiku) | type out 3 in 10 (Sonnet) | type out every page (Sonnet) |
 |---|---|---|---|
-| 60 pages | 0.10 | 0.41 | 1.38 |
-| 300 pages | 0.48 | 2.07 | 6.90 |
-| 600 pages | 0.96 | 4.14 | 13.80 |
-| 1,000 pages | 1.60 | 6.90 | 23.00 |
+| 60 pages | 0.10 | 0.53 | 1.76 |
+| 300 pages | 0.50 | 2.65 | 8.82 |
+| 600 pages | 1.00 | 5.29 | 17.63 |
+| 1,000 pages | 1.67 | 8.82 | 29.39 |
 
 On a subscription there is no bill; the work uses up part of the weekly limit. **The shares are an estimate.** Anthropic publishes no such numbers, and an agent that
 reads many images in one conversation uses several times more than one that reads few:
 
 | estimated share of a week | Pro | Max | Ultra |
 |---|---|---|---|
-| look at 600 pages | 0.6-3.6% | 0.1-0.7% | 0.1-0.4% |
-| type out 600 pages | 8-16% | 1.7-3.1% | 0.8-1.6% |
+| look at 600 pages | 0.6-3.8% | 0.1-0.8% | 0.1-0.4% |
+| type out 600 pages | 11-20% | 2.1-4.0% | 1.1-2.0% |
 
 ### What this computer can do
 

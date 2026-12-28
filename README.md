@@ -41,9 +41,9 @@ No programming needed. Once it is installed, one sentence to Claude ("make this 
 |---|---|
 | **Computer** | Windows 10/11 or a Mac (Apple silicon or Intel). Phones and tablets do not work. No graphics card needed. 1 GB of free disk. |
 | **Downloads** | Python, Claude Code, this tool (about 4 MB) and its packages (about 120 MB, 310 MB installed). |
-| **Cost** | The tool is free. Checking a book and writing notes use Claude Code, which needs a paid Claude plan (Pro or higher); a free account does not work; ChatGPT and other subscriptions are untested. For a 600-page book, having every page compared comes to about US$1 at API list prices (December 2026), typing out 3 in 10 pages again to about US$4, a whole scan to about US$14. On a plan you pay nothing extra; it uses part of the weekly limit, for Pro an **estimated** 1–4% for comparing and 8–16% for typing out a whole book. Claude tells you the numbers for your book and asks once before it starts. |
-| **What leaves your computer** | Converting runs on your computer, and so does a check for patient data, which comes first. Then Claude asks. **If you agree, the image and the text of every page are sent to Anthropic**, once for comparing and again for pages that have to be redone; you can name pages to leave out. If you say no, no page is sent for checking, and the book is marked as not checked. What Claude reads for a note or a question is sent too, whatever you chose. If nothing at all may leave the computer, do not use Claude for the book; run [the commands yourself](#fallback-the-commands-without-claude), which send nothing from your book. The tool also asks GitHub at most once a day whether a new version exists, with none of your data. |
-| **Do not put in** | Patient records, reports, or anything that identifies a patient. The check for patient data always misses some (handwriting, faces, names without a label); it does not make such a file safe to send. |
+| **Cost** | The tool is free. Checking a book and writing notes use Claude Code, which needs a paid Claude plan (Pro or higher); a free account does not work; ChatGPT and other subscriptions are untested. For a 600-page book, having every page compared comes to about US$1 at API list prices (December 2026), typing out 3 in 10 pages again to about US$5, a whole scan to about US$18; more for pages with much text. On a plan you pay nothing extra; it uses part of the weekly limit, for Pro an **estimated** 1–4% for comparing and 11–20% for typing out a whole book. Claude tells you the numbers for your book and asks once before it starts. |
+| **What leaves your computer** | Converting runs on your computer. Then Claude asks. For slides, handouts, scans you made yourself and files from a hospital, a check for patient data comes before that, also on your computer; a published book does not need it. **If you agree, the image and the text of every page are sent to Anthropic**, once for comparing and again for pages that have to be redone; you can name pages to leave out. If you say no, no page is sent for checking, and the book is marked as not checked. What Claude reads for a note or a question is sent too, whatever you chose. If nothing at all may leave the computer, do not use Claude for the book; run [the commands yourself](#fallback-the-commands-without-claude), which send nothing from your book. The tool also asks GitHub at most once a day whether a new version exists, with none of your data. |
+| **Do not put in** | Patient records, reports, or anything that identifies a patient. The check for patient data, meant for slides, handouts and own scans, always misses some (handwriting, faces, names without a label); it does not make such a file safe to send. |
 | **Which books work** | Best: PDFs whose text you can select with the mouse. The text inside old scans is often wrong; comparing the pages shows it, and those pages are redone. When every page is only a picture, it gives you a choice of ways. Password-protected PDFs do not work. |
 
 ### 1. Install Python
@@ -95,14 +95,14 @@ Make the PDF in examples/sample readable for you and put it into the library
 
 Claude asks before it runs a command or writes a file; read it and choose "Yes". It then does all of this by itself:
 
-1. Looks for patient data on your computer and names the pages that look like it. Nothing has been sent yet.
+1. Sees what kind of file it is. A published book like this one goes straight on. Slides, handouts, your own scans and files from a hospital are first searched for patient data on your computer, and it names the pages to look at. Nothing has been sent yet.
 2. Converts the PDF to text.
 3. **Asks you once**: is it urgent, may the pages be sent, and what it costs. If it is not urgent it also tells you what your own computer could do and how long that takes.
 4. Has every page compared with its image. Text can look normal and still not be what is printed; only the image shows it.
 5. Redoes only the pages that are wrong and compares them again. Pages that cannot be saved are emptied and say so, so that no garbage gets into the library.
 6. Puts the book into the library (`corpus` in the tool folder) and tells you how many pages it has, which were redone, which are in doubt, what was sent to Anthropic, and how to ask the book a question.
 
-A look finds most errors, not all of them: in our test 39 of 42 wrong pages. Check doses and thresholds against the PDF.
+A look finds most errors, not all of them: in our test 38 of 42 wrong pages. Check doses and thresholds against the PDF.
 
 ### 5. Have Claude write the first note (about 5–10 minutes)
 
@@ -400,13 +400,13 @@ your agent unpacks the new version into a fresh folder and moves your `books/`, 
 
 ## Cost
 
-The converter is free and runs locally; it spends no LLM tokens. What costs money is the work of the AI: comparing a book with its pages, writing notes (stage 4) and answering questions. That runs inside whatever AI coding agent you already use (for example a Claude Code subscription) and is metered by that agent, not by this repo. For 600 pages, at the API list prices of December 2026: every page compared by Claude Haiku about US$1, 3 in 10 pages typed out by Claude Sonnet about US$4, every page about US$14. The share of a subscription's weekly limit is an estimate, Anthropic publishes none; the table is in [`docs/ocr-ladder.md`](docs/ocr-ladder.md#what-it-costs). OCR and semantic search use local models, so they cost electricity and disk, not API fees.
+The converter is free and runs locally; it spends no LLM tokens. What costs money is the work of the AI: comparing a book with its pages, writing notes (stage 4) and answering questions. That runs inside whatever AI coding agent you already use (for example a Claude Code subscription) and is metered by that agent, not by this repo. For 600 pages, at the API list prices of December 2026: every page compared by Claude Haiku about US$1, 3 in 10 pages typed out by Claude Sonnet about US$5, every page about US$18; pages with much text cost more. The share of a subscription's weekly limit is an estimate, Anthropic publishes none; the table is in [`docs/ocr-ladder.md`](docs/ocr-ladder.md#what-it-costs). OCR and semantic search use local models, so they cost electricity and disk, not API fees.
 
 ## Limitations
 
 - Figure extraction (stage 5) is still experimental and does not handle every book; it refuses rather than guesses when its QC gate fails.
-- Comparing every page finds most errors, not all: in a test on real pages, 39 of 42 wrong pages and 75 of 81 lost or turned signs and directions. About one sound page in five is called wrong and redone for nothing. Labels inside figures and flowcharts are not read by any route.
-- The check for patient data looks for chart and ID numbers, birth dates, name fields and phone numbers in the text. It misses handwriting, faces and stories, and is no clearance.
+- Comparing every page finds most errors, not all: in a test on real pages, 38 of 42 wrong pages and 75 of 81 lost or turned signs and directions. About one sound page in five is called wrong and redone for nothing. Labels inside figures and flowcharts are not read by any route.
+- The check for patient data is for slides, handouts, own scans and files from a hospital, not for published books. It looks for chart and ID numbers, birth dates, name fields and phone numbers in the text. It misses handwriting, faces and stories, and is no clearance.
 - Automatic OCR routing is per book, not per page; single pages are repaired afterwards.
 - The QC gate sees table structure, not a value placed on the wrong row. High-risk tables are flagged for review (opt-in), not fixed automatically; verify dosages and thresholds against the PDF.
 - Converted text quality depends on the PDF. Scanned or font-broken books need OCR: with a graphics card or Apple Silicon for tables and difficult scans, on the processor (RapidOCR) for plain text.

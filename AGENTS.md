@@ -245,8 +245,8 @@ during initial setup:
   hit. Never `Read` an entire `full_text.md` or a whole chapter file into
   context — a single book can be well over 1M tokens, and reading it whole
   defeats the entire point of converting to a searchable corpus.
-- Open no page image and read no text of a new book before `converter/patient_check.py` has run and the user agreed to the cost that
-  `converter/page_check.py look` prints. Then the page look goes to a cheap model in the folders the script writes, not to you, and
+- Open no page image and read no text of a new book before the user agreed to the cost that `converter/page_check.py look`
+  prints. Slides, handouts, own scans, files from a hospital and files you cannot place: `converter/patient_check.py` first. A published book does not need it. Then the page look goes to a cheap model in the folders the script writes, not to you, and
   only wrong pages are typed out again. Asked once per book. The order and the numbers: `docs/ocr-ladder.md`.
 - Frontier-vision figure escalation (asking a model to find a figure)
   is per-figure opt-in and capped — at most a small fixed number of

@@ -1,13 +1,15 @@
 """
 Patient data check: which pages of a PDF look as if they came from a patient's record?
 
-Run it before any page of a file is shown to an AI. It runs on this computer, sends nothing, and prints page
-numbers and the kind of thing found, never the text itself.
+For slides, handouts, scans you made yourself, files from a hospital, and files nobody can place: run it before any
+page is shown to an AI. A published book holds no patient's personal data and does not need it. It runs on this
+computer, sends nothing, and prints page numbers and the kind of thing found, never the text itself.
 
 Usage:
-    python patient_check.py <file.pdf> [--text full_text.md]
+    python patient_check.py <file.pdf> [--text full_text.md] [--kind other]
 
 --text: page-marked text of the same PDF from a local OCR engine, for scans that hold no text of their own.
+--kind other: search the file although it looks like a published book (an ISBN next to a copyright line in front).
 Pages without any text cannot be checked; for them, and for the pages with a finding, a page of thumbnails is
 written that the USER opens (OUTPUT_DIR/_patient_check/<name>/look_yourself.html). An agent must not open it.
 
@@ -51,6 +53,31 @@ KINDS = {
     "phone number": r"(?<!\d)09\d{2}[- ]?\d{3}[- ]?\d{3}(?!\d)|(?:聯絡|住家|病人|家屬)?(?:電話|手機)\s*:\s*[\d(+]",
 }
 KINDS = {k: re.compile(v, re.I if k not in ("ID number",) else 0) for k, v in KINDS.items()}
+
+
+ISBN = re.compile(r"ISBN(?:-1[03])?\s*(?:\([^)]{1,20}\))?\s*:?\s*\d[\d \-–]{8,16}[\dX]", re.I)
+IMPRINT = re.compile(r"©|\(c\) ?(?:19|20)\d\d|copyright|all rights reserved|library of congress|版權|著作權|出版|發行", re.I)
+BOOK_PAGES = 100      # a shorter file is asked about: a handout can quote the imprint of a book
+NOT_A_BOOK = " (--kind other searches it all the same, for example when other papers were put into the file)"
+
+
+def published(doc) -> str | None:
+    """Why this file is plainly a published book, or None. Slides, scans and short files never are: a scan can hold
+    papers that somebody laid between the pages. The user's word counts for more than this."""
+    if doc.page_count < BOOK_PAGES:
+        return None
+    some = [doc[doc.page_count * k // 12] for k in range(12)]
+    if sum(p.rect.width > p.rect.height for p in some) > 3 or sum(is_scan(p) for p in some) > 3:
+        return None
+    for n in range(12):
+        text = unicodedata.normalize("NFKC", doc[n].get_text())
+        if ISBN.search(text) and IMPRINT.search(text):
+            return f"ISBN and imprint on page {n + 1}"
+    return None
+
+
+def is_scan(page) -> bool:
+    return any(pymupdf.Rect(i["bbox"]).get_area() > 0.8 * page.rect.get_area() for i in page.get_image_info())
 
 
 def kinds_in(text: str) -> list[str]:
@@ -111,6 +138,7 @@ def main():
                                              "prints page numbers only")
     ap.add_argument("pdf")
     ap.add_argument("--text", metavar="FILE", help="page-marked text of the same PDF from a local OCR engine")
+    ap.add_argument("--kind", choices=("other",), help="search it although it looks like a published book")
     a = ap.parse_args()
     from page_check import show, split_pages
     pdf = Path(a.pdf)
@@ -122,6 +150,10 @@ def main():
         with pymupdf.open(pdf) as doc:
             if not doc.is_pdf or doc.needs_pass:
                 raise ValueError("not a PDF that can be read without a password")
+            why = None if a.kind else published(doc)
+            if why:
+                print(f"a published book ({why}): not searched for patient data{NOT_A_BOOK}")
+                sys.exit(0)
             found, unread = check(doc, texts)
             print(f"{doc.page_count} pages, checked on this computer, nothing was sent")
             print(report(found, unread, show))

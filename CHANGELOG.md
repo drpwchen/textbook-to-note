@@ -21,13 +21,16 @@ book that is already in the library.
 ### Added
 - **The page look: every page is compared with its image, and only wrong pages are done again.** Until now an agent looked at a
   sample of about 20 pages. `page_check.py look` first prints the cost and sends nothing before you agreed, then writes folders of
-  5 pages for a cheap model; `retype` does the same with the wrong pages for a careful model, and `settle` stores what somebody decided who compared a
-  page. On real pages Claude Haiku 5.5 called 39 of 42 wrong pages wrong and pointed at 75 of 81 lost or turned signs and directions, for
+  about 5 pages for a cheap model; `retype` does the same with the wrong pages for a careful model, and `settle` stores what somebody decided who compared a
+  page. On real pages Claude Haiku 5.5 called 38 of 42 wrong pages wrong and pointed at 75 of 81 lost or turned signs and directions, for
   about US$1 per 600 pages at list prices; Claude Sonnet 5.6 typed out 53 pages with 391 of 393 test items right. It is a strong filter, not a
   guarantee, and labels inside figures are not read. How it was measured, and what it costs: `docs/ocr-ladder.md`.
-- **A check for patient data** (`converter/patient_check.py`): chart and ID numbers, birth dates, name fields, phone numbers. It runs on your
-  computer and prints page numbers and the kind of thing found, never the text. The skill runs it first, and `look` runs it again before it hands out
-  any page. Pages can be held back (`look --hold`). It always misses some and is no clearance.
+- **How many pages go together depends on the pages**: about 5 ordinary ones, 2 to 4 with two columns of small type, up to 7 with little text. A page whose print
+  would be too small on one image, such as a spread or a large sheet, goes alone, with enlarged parts next to it. The printed cost counts the text of your book.
+- **A check for patient data for slides, handouts, own scans and files from a hospital** (`converter/patient_check.py`): chart and ID numbers, birth dates, name fields, phone numbers. It runs on your
+  computer and prints page numbers and the kind of thing found, never the text. A published book is not searched and nobody is asked about it: when the user says that it is one
+  (`look --kind book`), or when a file of 100 pages or more that is neither slides nor a scan has an ISBN and an imprint in front. For anything else the skill runs the check
+  first, and `look` runs it again before it hands out any page. Pages can be held back (`look --hold`). It always misses some and is no clearance.
 - **What can this computer do?** `converter/pc_check.py` says whether the graphics card or the processor can do the text recognition and how long a book
   takes; `--try` measures it on 3 pages of your book.
 - **New text for a page is tested**: `replace` and `retype` name pages that came back much shorter than before, and text on pages without print.
@@ -39,7 +42,7 @@ book that is already in the library.
   pages one engine start reads (default 20).
 
 ### Changed
-- **The order for one book**: patient data, convert, "is it urgent?", this computer or online with time and cost side by side, the page look, wrong pages again.
+- **The order for one book**: patient data (not for a published book), convert, "is it urgent?", this computer or online with time and cost side by side, the page look, wrong pages again.
   Typing pages out online is now a choice with a price, no longer the last resort. The skill, `AGENTS.md`, `docs/ocr-ladder.md` and both READMEs say so,
   including what leaves your computer: with your yes, the image and text of every page.
 - Page images of `page_check.py` are as large as a Claude model takes them in (long edge up to 2,576 px, about 2,200 for a book page, instead of 1,100), and the stated use is about 7,000 tokens a page

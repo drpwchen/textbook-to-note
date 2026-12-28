@@ -7,7 +7,7 @@ description: >
   (3) batch-converting a set of reference books into a knowledge base,
   (4) the user wants a book put into the library or checked: "把這本書轉成你能讀的，收進書庫",
   "檢查這本書", "make this book readable for you".
-  Conversion is local and costs no tokens. Before any page is sent: patient data check, cost, one question.
+  Conversion is local and costs no tokens. Before any page is sent: the cost, one question; slides, handouts and own scans are checked for patient data first.
 ---
 
 # Textbook-to-Markdown Converter
@@ -30,17 +30,22 @@ A conversion that ends with `[OK]` proves none of this: a PDF can carry a text l
 with its pages, and only somebody who sees both can tell. Use the Python in `{REPO}/.venv` and run
 from `{REPO}`; `python shared/config.py` prints the folders. `<book>` is the folder name under `OUTPUT_DIR`.
 
-**Ask only about these**, otherwise go on without stopping: pages that may hold patient data, whether it is urgent, which
+**Ask only about these**, otherwise go on without stopping: pages that may hold patient data (never for a published book), whether it is urgent, which
 way to take, permission to install an OCR engine, and the cost of sending pages. Put what you can into one message.
 
 **Until the user has agreed in step 3, open no page image and read none of the book's text.**
 
 ### The way there
 
-1. **Patient data, on this computer.** `python converter/patient_check.py "<the PDF>"` prints page numbers and kinds, never the text.
+1. **What is it?**
+   - **A published book**: go on with step 2. It holds no patient's personal data, so there is nothing to check and nothing to ask. It is one when
+     the user says so, or when the file name plainly names a published title (author, title, edition, publisher). Say `--kind book` in step 3.
+   - **Slides, a handout, a scan somebody made, a file from a hospital, or you cannot tell**: check it for patient data, on this computer.
+     `python converter/patient_check.py "<the PDF>"` prints page numbers and kinds, never the text. A file with an ISBN and an imprint in front is taken
+     for a published book there, too, and not searched; `--kind other` searches it all the same.
    - Pages are named, or could not be checked: tell the user the numbers and the path of `look_yourself.html`. They open it; you do
      not. They choose: leave these pages out, leave the whole file, or "I looked, there is nothing".
-   - A scan has no text to check. With an OCR engine set up and time to wait, let it read the scan first (it sends nothing), then run the
+   - Such a scan has no text to check. With an OCR engine set up and time to wait, let it read the scan first (it sends nothing), then run the
      check again with `--text <its full_text.md>`.
    - It always misses some (handwriting, faces, names without a label, cases told in sentences). Say so, and never say that a
      file is free of patient data. From a hospital system, or the user is not sure: do not send it.
@@ -48,24 +53,27 @@ way to take, permission to install an OCR engine, and the cost of sending pages.
    `python converter/convert.py "<the PDF>" --glossary-pairs`. "Almost no text was found" means a scan. A PDF whose text can be
    selected is free and best: ask whether the user can get one.
 3. **Ask how to go on.** First: is it urgent?
-   - **Urgent**: online. `python converter/page_check.py look <book>` sends nothing and prints the cost; pass it on.
+   - **Urgent**: online. `python converter/page_check.py look <book>` sends nothing and prints the cost of this book; pass it on. Add `--kind book` for a
+     published book, `--kind other` for anything you checked in step 1; it is remembered.
    - **Not urgent**: run `python converter/pc_check.py --pages <N>` as well and put both next to each other: this computer (hours,
      free, tables or not) and online (US$, estimated share of the weekly limit). For example: "600 pages. Your computer: about 2
-     hours, free. Online: about US$14 for typing out every page, by estimate 8-16% of a week on Pro." When they choose this computer and an engine is
+     hours, free. Online: about US$18 for typing out every page, by estimate 11-20% of a week on Pro." When they choose this computer and an engine is
      installed, `python converter/pc_check.py --try "<the PDF>"` reads 3 pages and gives the real time. Always do that on a Mac.
    - Either way, the look in step 4 sends every page. Working on this computer only means that the redoing stays here.
    - The weekly shares are estimates; say so.
    - **They do not want pages sent**: skip step 4, put the book into the library unchecked, and begin the report with it: nobody has compared the
      text with the pages.
 4. **Page look.** `python converter/page_check.py look <book> --user-agreed`, with `--hold LIST` for the pages to leave out, or
-   `--no-patient-data` when the user looked at the named pages and says that there is nothing. It writes folders of 5 pages.
+   `--no-patient-data` when the user looked at the named pages and says that there is nothing. It writes folders of about 5 ordinary
+   pages: fewer with much text on a page, up to 7 with little. A page whose print would be too small, such as a spread or a large sheet, is alone in its folder,
+   with enlarged parts next to it.
    Give each folder to its own subagent on a cheap model that sees images (Claude Code: `model: haiku`), 3 to 6 at a time, with this and nothing else:
    "Read `<folder>/PROMPT.md` and do what it says." Then run `look <book>` again, until it stops handing out folders. Do not put
    folders together: ten pages at once and the same model misses a third of the wrong ones. No subagents? Do the folders
    yourself, one page after the other, and say that it costs more.
    The text of a held page is still in the book, and a later search would send it. Offer to empty it: `page_check.py give-up <book> --pages LIST`.
 5. **Redo only the pages it calls wrong.** With an OCR engine on this computer: see the tools below. Without one, or when it is urgent:
-   `python converter/page_check.py retype <book>` writes folders of 10 page images; give each to a subagent on a careful model (Claude
+   `python converter/page_check.py retype <book>` writes folders of up to 10 page images; give each to a subagent on a careful model (Claude
    Code: `model: sonnet`; Haiku left out a whole column once and wrote a page of text for a blank one), then run `retype <book>` again, which puts the text in.
    Then `look <book>` once more: it hands out the redone pages only.
    - `look at page N yourself`: the new text is much shorter than the old, or stands on a page without print. Compare it with the image.
@@ -123,13 +131,13 @@ Do not install anything before the user said yes. In step 3 the choice is betwee
    desktop with 12 threads, several times that on an old laptop; it reads lines of text, tables come out as loose lines and the look will call them wrong.
    With an 8 GB NVIDIA card: PaddleOCR-VL 1.8, about 30 GB of disk, on Windows with WSL2 for the fast way. Install it as in `docs/surya-adapter.md`, then
    `convert.py --batch-dir <folder with only this PDF> --force --force-surya`, and go on with step 4.
-3. **Online, every page typed out**: US$2.3 per 100 pages at the Claude Sonnet API list price of December 2026; on a subscription it counts
+3. **Online, every page typed out**: about US$3 per 100 ordinary pages at the Claude Sonnet API list price of December 2026; on a subscription it counts
    against the plan. Convert as in step 2 (it leaves empty pages) and start `look`: pages without text are not sent, they are listed as to redo at once. Go on with step 5.
 
 ### EPUB
 
 Convert it (`convert.py book.epub`), skip steps 3–5 (`status` prints `no pages to check`), go on with step 6. The patient
-check reads PDFs only: ask the user instead.
+check reads PDFs only: when it is not a published book, ask the user instead.
 
 ## Purpose
 

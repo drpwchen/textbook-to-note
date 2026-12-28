@@ -63,16 +63,16 @@ def test_look(root):
     pc = lambda *a: run("page_check.py", out, *a)
     code, log = pc("look", "book")
     check("look: nothing is handed out before the user agreed; exit 3, cost for this book, estimate named as one",
-          code == 3 and not work.exists() and "US$0.02" in log and "US$0.28" in log and "ESTIMATE" in log
+          code == 3 and not work.exists() and "US$0.02" in log and "US$0.23" in log and "ESTIMATE" in log
           and "Pro" in log and "nothing found" in log, (code, log))
     code, log = pc("retype", "book", "--pages", "3")
     check("retype: not before the user agreed either", code == 3 and not work.exists(), (code, log))
     code, log = pc("look", "book", "--user-agreed", "--batches", "2")
     dirs = sorted(work.glob("look_*"))
     names = [sorted(f.name for f in d.iterdir()) for d in dirs]
-    check("look: 2 folders of 5 pages, image and text for each, a PROMPT.md, exit 1",
+    check("look: 7 of these light pages in the first folder, 5 in the second, image and text for each, a PROMPT.md, exit 1",
           code == 1 and names == [["PROMPT.md"] + sorted(f"page_{p:04d}.{e}" for p in r for e in ("jpg", "txt"))
-                                  for r in (range(1, 6), range(6, 11))], (code, log, names))
+                                  for r in (range(1, 8), range(8, 13))], (code, log, names))
     pix = pymupdf.Pixmap(str(dirs[0] / "page_0003.jpg"))
     patches = -(-pix.width // 28) * -(-pix.height // 28)
     check("the image is as large as the model takes it: 4,784 patches at most, more than 1,100 px",
@@ -85,13 +85,13 @@ def test_look(root):
     check("asked again before anybody answered: the same two folders, no question a second time",
           code == 1 and sorted(work.glob("look_*")) == dirs and "cost" not in log, (code, log))
 
-    answer(dirs[0], fenced=True)
-    answer(dirs[1], {7, 8})
+    answer(dirs[0], {7}, fenced=True)
+    answer(dirs[1], {8})
     (dirs[1] / "answer_0009.json").write_text("I could not", encoding="utf-8")
     code, log = pc("look", "book")
     left = sorted(f.stem for f in work.glob("look_*/page_*.txt"))
-    check("an answer that cannot be read is named and that page stays; the last pages are handed out",
-          code == 1 and "answer_0009.json" in log and left == ["page_0009", "page_0011", "page_0012"] and not dirs[0].exists(), (left, log))
+    check("an answer that cannot be read is named and only that page stays",
+          code == 1 and "answer_0009.json" in log and left == ["page_0009"] and not dirs[0].exists(), (left, log))
     check("wrong pages are named with what was seen", "to redo: 7-8" in log and "< 25 mm Hg" in log, log)
     for d in work.glob("look_*"):
         answer(d)
@@ -174,7 +174,7 @@ def test_white_paper_and_late_hold(root):
     check("the scan of white paper counts as good: not sent, not to be redone", code == 1 and not sent & {3, 6} and "to redo" not in log, (sent, log))
     code, log = pc("look", "white", "--hold", "4")
     prompts = [(d / "PROMPT.md").read_text(encoding="utf-8") for d in sorted(work.glob("look_*"))]
-    check("a held page is gone from the list in PROMPT.md, too", "holds 4 pages: 1, 2, 5, 7." in prompts[0], prompts[0][:200])
+    check("a held page is gone from the list in PROMPT.md, too", "holds 6 pages: 1, 2, 5, 7, 8, 9." in prompts[0], prompts[0][:200])
     for d in work.glob("look_*"):
         answer(d, {1, 2, 5})
     pc("look", "white")

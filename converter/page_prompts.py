@@ -73,9 +73,17 @@ def look_page(text: str) -> str:
     return LOOK_PAGE.format(look=LOOK, text=text)
 
 
-def look_batch(pages) -> str:
-    return LOOK_BATCH.format(n=len(pages), pages=", ".join(map(str, pages)))
+# Only in a folder whose page was cut (page_check.py `cut`).
+PARTS = """
+The print on this page is too small on one image. page_NNNN.jpg shows the whole page: use it for the layout and the reading order only. part_NNNN_1.jpg, part_NNNN_2.jpg and so on show the same page enlarged, in parts, left to right and top to bottom; neighbours overlap a little. Open all of them, one after the other, and read every word, number and sign there. {end}
+"""
 
 
-def type_batch(pages) -> str:
-    return TYPE_BATCH.format(n=len(pages), pages=", ".join(map(str, pages)), type=TYPE)
+def look_batch(pages, parts=False) -> str:
+    return LOOK_BATCH.format(n=len(pages), pages=", ".join(map(str, pages))) + (PARTS.format(
+        end="Write one answer for the whole page, after the last part.") if parts else "")
+
+
+def type_batch(pages, parts=False) -> str:
+    return TYPE_BATCH.format(n=len(pages), pages=", ".join(map(str, pages)), type=TYPE) + (PARTS.format(
+        end="Type out the whole page once: what stands on two parts because they overlap is written one time.") if parts else "")
